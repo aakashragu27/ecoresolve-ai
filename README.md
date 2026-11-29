@@ -1,35 +1,99 @@
 # EcoResolve AI
 
-Environmental incident reporting and resolution platform.
+Environmental incident reporting and resolution platform. A citizen reports an issue with a
+geotagged photo; an AI pipeline categorises, de-duplicates and prioritises it; a reviewer
+routes it to the right department and tracks it to resolution.
 
 ## Repository layout
 
 ```
-client/       React + Vite frontend (plain JavaScript)
-server/       Node + Express + Mongoose API (scaffold)
-ai-service/   Python 3.11 + FastAPI agent pipeline (scaffold)
-tests/        e2e-playwright (TypeScript), api-restassured (Java/Maven/TestNG)
-docs/         diagrams, report chapter drafts, learning-log.md
+client/       React + Vite + MUI frontend (plain JavaScript)
+server/       Node + Express + Mongoose API
+ai-service/   Python 3.11 + FastAPI agent pipeline (stub until week 3)
+tests/        postman, e2e-playwright (TypeScript), api-restassured (Java/Maven/TestNG)
+docs/         diagrams, report chapter drafts, learning-log.md, issues-log.md
 ```
 
 ## Local setup
 
-### Client
+Run the API and the client in two terminals.
+
+### Server (http://localhost:4000)
+
+```bash
+cd server
+cp .env.example .env   # fill MONGODB_URI, JWT_SECRET, CLOUDINARY_*
+npm install
+npm run dev            # restarts on file changes
+npm test               # node:test + supertest, no database needed
+```
+
+### Client (http://localhost:5173)
 
 ```bash
 cd client
-cp .env.example .env   # set VITE_API_URL
 npm install
-npm run dev            # dev server
+npm run dev            # /api is proxied to localhost:4000, so no .env is needed locally
 npm run build          # production build to client/dist
 npm run lint           # oxlint
 ```
 
-### Server
+### AI service (http://localhost:8000)
 
 ```bash
-cd server
-cp .env.example .env   # MONGODB_URI, JWT_SECRET, CLOUDINARY_*, AI_SERVICE_URL, CLIENT_URL
+cd ai-service
+python -m venv .venv && .venv\Scripts\activate
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --port 8000
+python -m pytest -v
 ```
 
-> You can also run `npm run dev`, `npm run build` or `npm run lint` from the repository root — the root `package.json` forwards them to `client/`.
+### API requests
+
+`tests/postman/ecoresolve-api.postman_collection.json` has a saved request with tests for every
+endpoint built so far. Run **Auth → Register** or **Login** first; it stores `{{token}}` for the rest.
+
+## API so far
+
+| Method | Path | Who |
+|---|---|---|
+| GET | `/api/health` | anyone |
+| POST | `/api/auth/register` | anyone |
+| POST | `/api/auth/login` | anyone |
+| GET | `/api/auth/me` | signed in |
+| POST | `/api/incidents` (multipart, field `photo`) | citizen |
+| GET | `/api/incidents/mine` | citizen |
+| GET | `/api/incidents/:id` | owner or reviewer |
+
+Errors always look like `{ "error": { "code": "...", "message": "...", "details": { } } }`.
+
+## Deploying to Render
+
+Both services deploy from `main`.
+
+**API: Web Service**
+
+| Setting | Value |
+|---|---|
+| Root Directory | `server` |
+| Runtime | Node |
+| Build Command | `npm install` |
+| Start Command | `npm start` |
+| Health Check Path | `/api/health` |
+| Environment | `MONGODB_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `AI_SERVICE_URL`, `CLIENT_URL` (the Static Site URL) |
+
+**Client: Static Site**
+
+| Setting | Value |
+|---|---|
+| Root Directory | `client` |
+| Build Command | `npm install && npm run build` |
+| Publish Directory | `dist` |
+| Environment | `VITE_API_URL` = the Web Service URL, without `/api` |
+| Redirects/Rewrites | Source `/*`, Destination `/index.html`, Action **Rewrite** |
+
+The rewrite rule is required: without it, refreshing `/my-reports` or opening a shared incident
+link returns 404, because those routes exist only in React Router.
+
+Order: create the Web Service first, copy its URL into the Static Site's `VITE_API_URL`, then
+copy the Static Site's URL into the Web Service's `CLIENT_URL` and redeploy the API.
