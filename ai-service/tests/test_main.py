@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
+# Not used as a context manager, so the startup hook (CLIP loading) does not run
 client = TestClient(app)
 
 VALID_REQUEST = {
@@ -20,7 +21,9 @@ VALID_REQUEST = {
 def test_health_is_ok():
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.json()["ok"] is True
+    body = res.json()
+    assert body["ok"] is True
+    assert body["agents"]["intake"] == "live"
 
 
 def test_analyze_returns_the_contract_shape():
@@ -30,6 +33,29 @@ def test_analyze_returns_the_contract_shape():
         "intake", "vision", "duplicate", "priority",
         "recommendation", "embeddings", "runLog",
     }
+
+
+def test_analyze_uses_the_real_intake_agent():
+    body = client.post("/analyze", json=VALID_REQUEST).json()
+    assert body["intake"]["maskedDescription"] == "Plastic dumped near the school gate, call [PHONE]"
+    assert body["intake"]["maskedCount"] == 1
+
+
+def test_vision_failure_never_fails_the_request():
+    # No model is loaded in tests, so vision falls back to Needs review (FR-19)
+    body = client.post("/analyze", json=VALID_REQUEST).json()
+    assert body["vision"]["needsReview"] is True
+    assert body["vision"]["category"] == "uncertain"
+    vision_step = next(s for s in body["runLog"] if s["agent"] == "vision")
+    assert vision_step["ok"] is False and vision_step["error"]
+
+
+def test_run_log_has_one_entry_per_agent_with_timings():
+    body = client.post("/analyze", json=VALID_REQUEST).json()
+    assert [s["agent"] for s in body["runLog"]] == [
+        "intake", "vision", "duplicate", "priority", "recommendation",
+    ]
+    assert all(isinstance(s["ms"], int) for s in body["runLog"])
 
 
 def test_analyze_rejects_a_short_description():

@@ -1,11 +1,31 @@
+import logging
+import time
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from app import config
+from app.agents import intake, vision
 
-app = FastAPI(title="EcoResolve AI service", version="0.1.0")
+log = logging.getLogger("ecoresolve.ai")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Load CLIP once at startup (a few seconds), not on the first citizen's request
+    if config.LOAD_MODELS:
+        try:
+            started = time.perf_counter()
+            vision.load_model()
+            log.warning("CLIP loaded in %.1f s", time.perf_counter() - started)
+        except Exception as err:  # the service still starts; vision falls back (FR-19)
+            log.error("Could not load CLIP: %s", err)
+    yield
+
+
+app = FastAPI(title="EcoResolve AI service", version="0.2.0", lifespan=lifespan)
 
 
 # ---------- Request contract (sent by the Node API) ----------
@@ -34,30 +54,57 @@ class AnalyzeRequest(BaseModel):
     reportsNearbyLast30d: int = Field(default=0, ge=0)  # within 200 m and 30 days
 
 
+def _ms(started: float) -> int:
+    return round((time.perf_counter() - started) * 1000)
+
+
 # ---------- Endpoints ----------
 @app.get("/health")
 def health():
-    # modelsLoaded becomes True in week 3, once CLIP and MiniLM load at startup
-    return {"ok": True, "modelsLoaded": False, "mode": "stub"}
+    return {
+        "ok": True,
+        "modelsLoaded": vision.is_loaded(),
+        "mode": "partial",  # agents 1-2 live; 3-5 stubbed until Thu 3 / Fri 4 Dec
+        "agents": {
+            "intake": "live",
+            "vision": "live" if vision.is_loaded() else "unavailable",
+            "duplicate": "stub",
+            "priority": "stub",
+            "recommendation": "stub",
+        },
+    }
 
 
 @app.post("/analyze")
 def analyze(req: AnalyzeRequest):
-    # STUB: fixed JSON in the agreed response shape. In week 3 each agent
-    # replaces its own key; the shape never changes, so the Node API never changes.
-    confidence = 0.71
+    run_log = []
+
+    # Agent 1 · Intake (live)
+    started = time.perf_counter()
+    intake_result = intake.run(req.description, req.imageUrl)
+    run_log.append({"agent": "intake", "ms": _ms(started), "ok": True,
+                    "outputSummary": f"valid={intake_result['valid']}, masked={intake_result['maskedCount']}"})
+
+    # Agent 2 · Vision (live). A failure never fails the request: the result
+    # becomes "uncertain" + needsReview and the error is logged (FR-18, FR-19)
+    started = time.perf_counter()
+    image_embedding: list[float] = []
+    try:
+        vision_result, image_embedding = vision.run(req.imageUrl)
+        run_log.append({"agent": "vision", "ms": _ms(started), "ok": True,
+                        "outputSummary": f"{vision_result['category']} {vision_result['confidence']}"})
+    except Exception as err:
+        vision_result = vision.fallback(str(err))
+        run_log.append({"agent": "vision", "ms": _ms(started), "ok": False, "error": str(err)})
+
+    # Agents 3-5: still the fixed stub values. Each is replaced on its plan day;
+    # the shape never changes, so the Node API never changes.
+    for agent in ("duplicate", "priority", "recommendation"):
+        run_log.append({"agent": agent, "ms": 0, "ok": True, "outputSummary": "stub"})
+
     return {
-        "intake": {
-            "valid": True,
-            "maskedDescription": "Plastic dumped near the school gate, call [PHONE]",
-            "maskedCount": 1,
-        },
-        "vision": {
-            "category": "plastic_waste",
-            "confidence": confidence,
-            "needsReview": confidence < config.CONFIDENCE_THRESHOLD,
-            "scores": {"plastic_waste": 0.71, "mixed_waste": 0.18, "sewage": 0.04},
-        },
+        "intake": intake_result,
+        "vision": vision_result,
         "duplicate": {
             "isDuplicate": False,
             "matchId": None,
@@ -78,9 +125,7 @@ def analyze(req: AnalyzeRequest):
             "actionSteps": ["Log with the ward office", "Schedule collection"],
             "sources": [{"title": "Source title", "url": "#"}],
         },
-        "embeddings": {"image": [0.012, -0.034], "text": [0.051, 0.007]},
-        "runLog": [
-            {"agent": "intake", "ms": 4, "ok": True},
-            {"agent": "vision", "ms": 2310, "ok": True},
-        ],
+        # text: filled by MiniLM with the Duplicate agent on Thu 3 Dec
+        "embeddings": {"image": image_embedding, "text": []},
+        "runLog": run_log,
     }
