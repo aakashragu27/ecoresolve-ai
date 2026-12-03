@@ -1,5 +1,21 @@
-fastapi
-uvicorn[standard]
-pydantic
-pytest
-httpx
+# CPU-only PyTorch wheels (no 2 GB CUDA download, works on Windows and Linux)
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# API
+fastapi==0.163.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.3
+httpx==0.28.1
+python-dotenv==1.2.4
+
+# Agent 2 · Vision (CLIP ViT-B/32)
+# Pinned on purpose: on Windows 11 with Smart App Control, torch 2.15 and the
+# "kernels" package that transformers 5.x requires are blocked. torch 2.9.1 and
+# transformers 4.57.6 load fine. See docs/issues-log.md #5.
+torch==2.9.1+cpu
+transformers==4.57.6
+pillow==13.0.0
+
+# Tests
+pytest==9.2.0
+httpx2==2.17.0  # silences the Starlette TestClient deprecation warning (issues-log #4)
