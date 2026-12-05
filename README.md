@@ -9,7 +9,7 @@ routes it to the right department and tracks it to resolution.
 ```
 client/       React + Vite + MUI frontend (plain JavaScript)
 server/       Node + Express + Mongoose API
-ai-service/   Python 3.11 + FastAPI agent pipeline (stub until week 3)
+ai-service/   Python 3.11 + FastAPI agent pipeline (agents 1-2 live, 3-6 to come)
 tests/        postman, e2e-playwright (TypeScript), api-restassured (Java/Maven/TestNG)
 docs/         diagrams, report chapter drafts, learning-log.md, issues-log.md
 ```
@@ -43,10 +43,25 @@ npm run lint           # oxlint
 ```bash
 cd ai-service
 python -m venv .venv && .venv\Scripts\activate
-pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8000
-python -m pytest -v
+python -m pip install -r requirements.txt   # includes CPU-only torch + CLIP (about 1 GB)
+copy .env.example .env                       # add HF_TOKEN (optional, faster downloads)
+python -m uvicorn app.main:app --reload --port 8000   # first start downloads CLIP (~600 MB)
+python -m pytest -v                          # no model needed, runs in under a second
 ```
+
+Set `LOAD_MODELS=0` in `.env` to start without CLIP (fast API checks; vision then returns
+"Needs review"). Agents live so far: **1 Intake** (masking + validation) and **2 Vision**
+(CLIP zero-shot). Agents 3–5 still return the fixed stub values.
+
+**Evaluate / tune the Vision agent** on your own labelled photos
+(see `ai-service/eval_images/README.md`):
+
+```bash
+python scripts/evaluate_vision.py --sweep
+```
+
+Prompts, the 0.45 threshold and the softmax scale live in `app/config.py`. Change them there,
+then re-run the script.
 
 ### API requests
 
