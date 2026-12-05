@@ -1,4 +1,4 @@
-## Run 1: 25 own photos, 3 Dec 2026, threshold 0.45, scale 50
+## Run 1: 25 own photos, 5 Dec 2026, threshold 0.45, scale 50
 === Threshold 0.45 on 25 photos ===
 Accuracy (final category)       19/25 = 76%
 Best-guess accuracy (prompts)   16/20 issue photos = 80%
