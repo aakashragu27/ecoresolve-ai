@@ -52,17 +52,25 @@ CATEGORY_PROMPTS = {
         "a photo of clean water leaking from a pipe onto a road",
         "a photo of a broken water main flooding a street",
         "a photo of a leaking public tap wasting water",
+        # Run 1 tuning (own photos): muddy water on a road was read as sewage
+        "a photo of a road flooded with muddy brown water from a broken water pipe",
+        "a photo of a waterlogged street with brown standing water and traffic",
     ],
     "smoke": [
         "a photo of thick smoke rising from a fire",
         "a photo of garbage being burned in the open",
         "a photo of smoke rising from a burning pile of rubbish",
+        # Run 1 tuning (own photos): open flames on a dump were read as plain waste
+        "a photo of a garbage dump on fire with orange flames and smoke",
+        "a photo of a landfill burning with flames spreading across the waste",
         "a photo of black smoke from a chimney polluting the air",
         "a photo of a smoky haze over buildings",
     ],
     "sewage": [
         "a photo of an overflowing sewage drain",
-        "a photo of dirty black sewage water on a street",
+        # Run 1 tuning: was "dirty black sewage water on a street", which matched any
+        # muddy water on a road; sewage is defined by its source and its filth
+        "a photo of black, foul sewage water with filth overflowing from a sewer drain",
         "a photo of an open sewer manhole overflowing",
         "a photo of a polluted drain full of dark waste water",
     ],
@@ -71,6 +79,9 @@ CATEGORY_PROMPTS = {
         "a photo of an uprooted tree lying on its side on the ground",
         "a photo of a large broken tree branch on a street",
         "a photo of a tree fallen on a car or a wall",
+        # Run 1 tuning (own photos): clearance work and night scenes scored too low
+        "a photo of workers and machines clearing a fallen tree and its branches from a road",
+        "a photo of a fallen tree with leafy branches spread across a city road at night",
     ],
 }
 
@@ -84,6 +95,9 @@ UNCERTAIN_PROMPTS = [
     "a photo of a person's face",
     "a screenshot of a phone screen or a document",
     "a photo of a room indoors",
+    # Run 1 tuning (own photos): a cable under a home appliance scored 0.70 water_leak
+    "a close-up photo of electrical wires and cables",
+    "a close-up photo of a household appliance or furniture on a floor",
     "a blurry, dark photo where nothing is visible",
 ]
 

@@ -1,0 +1,26 @@
+file,true,predicted,bestGuess,confidence,needsReview,ms,top3
+fallen_tree/Picture19.jpg,fallen_tree,fallen_tree,fallen_tree,0.969,False,122,fallen_tree=0.969; mixed_waste=0.015; uncertain=0.005
+fallen_tree/Picture2.jpg,fallen_tree,fallen_tree,fallen_tree,0.865,False,57,fallen_tree=0.865; mixed_waste=0.062; water_leak=0.03
+fallen_tree/Picture3.jpg,fallen_tree,fallen_tree,fallen_tree,0.683,False,136,fallen_tree=0.683; mixed_waste=0.144; uncertain=0.049
+mixed_waste/Picture1.jpg,mixed_waste,mixed_waste,mixed_waste,0.86,False,82,mixed_waste=0.86; plastic_waste=0.114; sewage=0.017
+mixed_waste/Picture3.jpg,mixed_waste,mixed_waste,mixed_waste,0.75,False,115,mixed_waste=0.75; plastic_waste=0.18; uncertain=0.028
+mixed_waste/Picture5.jpg,mixed_waste,mixed_waste,mixed_waste,0.798,False,60,mixed_waste=0.798; plastic_waste=0.173; sewage=0.016
+plastic_waste/Picture1.jpg,plastic_waste,plastic_waste,plastic_waste,0.555,False,97,plastic_waste=0.555; mixed_waste=0.391; smoke=0.023
+plastic_waste/Picture2.jpg,plastic_waste,plastic_waste,plastic_waste,0.697,False,73,plastic_waste=0.697; mixed_waste=0.199; sewage=0.079
+plastic_waste/Picture3.jpg,plastic_waste,mixed_waste,mixed_waste,0.702,False,104,mixed_waste=0.702; plastic_waste=0.206; sewage=0.048
+sewage/Picture1.jpg,sewage,sewage,sewage,0.631,False,89,sewage=0.631; water_leak=0.346; plastic_waste=0.014
+sewage/Picture18.jpg,sewage,sewage,sewage,0.607,False,66,sewage=0.607; water_leak=0.288; mixed_waste=0.069
+sewage/Picture2.jpg,sewage,sewage,sewage,0.548,False,75,sewage=0.548; water_leak=0.293; mixed_waste=0.094
+sewage/Picture3.png,sewage,sewage,sewage,0.48,False,72,sewage=0.48; water_leak=0.374; fallen_tree=0.097
+smoke/Picture1.jpg,smoke,smoke,smoke,0.796,False,69,smoke=0.796; mixed_waste=0.148; plastic_waste=0.042
+smoke/Picture2.jpg,smoke,smoke,smoke,0.627,False,70,smoke=0.627; mixed_waste=0.295; plastic_waste=0.057
+smoke/Picture3.jpg,smoke,smoke,smoke,0.701,False,65,smoke=0.701; mixed_waste=0.222; plastic_waste=0.037
+smoke/Picture4.jpg,smoke,smoke,smoke,0.974,False,73,smoke=0.974; sewage=0.01; uncertain=0.009
+uncertain/1000618439.jpg,uncertain,uncertain,mixed_waste,0.639,True,72,uncertain=0.639; mixed_waste=0.139; plastic_waste=0.118
+uncertain/1000621414.jpg,uncertain,uncertain,water_leak,0.437,True,258,water_leak=0.437; sewage=0.213; plastic_waste=0.128
+uncertain/1000628299.jpg,uncertain,uncertain,smoke,0.374,True,309,uncertain=0.374; smoke=0.252; mixed_waste=0.172
+uncertain/1000635777.jpg,uncertain,uncertain,plastic_waste,0.379,True,246,plastic_waste=0.379; uncertain=0.299; mixed_waste=0.164
+uncertain/1000636349.jpg,uncertain,uncertain,sewage,0.544,True,435,uncertain=0.544; sewage=0.122; plastic_waste=0.106
+water_leak/Picture1.jpg,water_leak,water_leak,water_leak,0.504,False,70,water_leak=0.504; sewage=0.425; plastic_waste=0.03
+water_leak/Picture2.jpg,water_leak,sewage,sewage,0.492,False,99,sewage=0.492; water_leak=0.438; mixed_waste=0.038
+water_leak/Picture3.jpg,water_leak,water_leak,water_leak,0.515,False,64,water_leak=0.515; sewage=0.432; plastic_waste=0.024

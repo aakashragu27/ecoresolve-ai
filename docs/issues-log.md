@@ -55,6 +55,7 @@ Newest entries go at the bottom. This feeds report chapter 5 (Implementation) an
 - **Cause:** CLIP multiplies similarities by its trained scale (100) before the softmax. That makes the top score close to 1 even when two categories are almost tied.
 - **Fix:** added `VISION_LOGIT_SCALE = 50` to `config.py` (a softer softmax). Accuracy stayed at 20/28, and wrong auto-accepted results fell from 7 to 4, because those now go to Needs review (3 reviews became 7). 0.45 is now the balance point of the sweep. Prompt changes alone, and scoring each catch-all prompt separately, did not help (20/28 and 19/28).
 - **Lesson:** a threshold only works if the scores are calibrated. Check how the confidences are spread before tuning the threshold. Re-run with my own 20 photos, because 28 public photos with noisy labels are only a first check.
+- **Update 5 Dec (own photos, 25):** before tuning, accuracy 19/25, Needs review 5, wrong auto-accepted 5. After 5 prompt changes (fallen tree, smoke, water leak, sewage reworded, catch-all; one change reverted), accuracy 23/25, Needs review 5, wrong auto-accepted 2. Threshold kept at 0.45: the sweep now peaks there (92%; 0.40 gives 88%, 0.50 gives 88%). Scale kept at 50. Details: docs/report/vision-evaluation-notes.md, Run 2.
 
 ---
 
