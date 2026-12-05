@@ -8,20 +8,20 @@ Planned hours come from the *Revised Project Plan (25 Nov – 20 Dec 2026)*: 1 h
 
 | Date | Plan task | Planned h | Actual h | Status | Notes / evidence |
 |---|---|---|---|---|---|
-| Wed 25 Nov | Vite + MUI app, 10 routes as empty pages, shared Layout | 1 | | Done | PR #4 |
-| Thu 26 Nov | Mongoose models: User, Incident, StatusHistory, AgentRun, KnowledgeEntry | 1 | | Done | PR #4, `server/src/models/` |
-| Fri 27 Nov | Register and login API (bcrypt, JWT 7 days, roles) | 1 | | Done | PR #4 |
-| Sat 28 Nov | Render deploy; Login/Register pages, auth context, protected routes; create-incident API with Cloudinary; phone smoke test | 4 | | Done | PR #4 |
-| Sun 29 Nov | Report Issue form + Leaflet pin; My Reports + incident detail; **Review 3**; chapter 1 draft | 4 | | Done | PR #4, `docs/report/chapter-1-introduction.md` |
-| | **Phase A total** | **11** | | | |
+| Wed 25 Nov | Vite + MUI app, 10 routes as empty pages, shared Layout | 1 |1 | Done | PR #4 |
+| Thu 26 Nov | Mongoose models: User, Incident, StatusHistory, AgentRun, KnowledgeEntry | 1 |1 | Done | PR #4, `server/src/models/` |
+| Fri 27 Nov | Register and login API (bcrypt, JWT 7 days, roles) | 1 |1 | Done | PR #4 |
+| Sat 28 Nov | Render deploy; Login/Register pages, auth context, protected routes; create-incident API with Cloudinary; phone smoke test | 4 | 4 | Done | PR #4 |
+| Sun 29 Nov | Report Issue form + Leaflet pin; My Reports + incident detail; **Review 3**; chapter 1 draft | 4 | 4 | Done | PR #4, `docs/report/chapter-1-introduction.md` |
+| | **Phase A total** | **11** | 11 | | |
 
 ## Phase B · Mon 30 Nov – Sun 6 Dec · Reviewer flow, all 7 agents, code freeze (27 h planned)
 
 | Date | Plan task | Planned h | Actual h | Status | Notes / evidence |
 |---|---|---|---|---|---|
-| Mon 30 Nov | Intake agent + pytest for the masking rules | 1 | | Done | `c8f1e2b`; 36 tests; PR #5 |
-| Tue 1 Dec | Vision agent, CLIP zero-shot; test on own photos | 1 | | Done | `27e4d46`; own-photo test done on 5 Dec (`b6d35ff`); PR #5 |
-| Wed 2 Dec | Tune category prompts and the 0.45 threshold; low confidence → Needs review | 1 | | Done | `ec61302`; tuning on own photos done on 5 Dec (`6276f7d`); issues log #5, #6; PR #5 |
+| Mon 30 Nov | Intake agent + pytest for the masking rules | 1 | 1 | Done | `c8f1e2b`; 36 tests; PR #5 |
+| Tue 1 Dec | Vision agent, CLIP zero-shot; test on own photos | 1 | 1 | Done | `27e4d46`; own-photo test done on 5 Dec (`b6d35ff`); PR #5 |
+| Wed 2 Dec | Tune category prompts and the 0.45 threshold; low confidence → Needs review | 1 | 3 | Done | `ec61302`; tuning on own photos done on 5 Dec (`6276f7d`); issues log #5, #6; PR #5 |
 | Thu 3 Dec · leave | Reviewer dashboard + filters + status changes, seed (10 incidents); Duplicate agent; Priority agent; pipeline + AgentRun + `/analyze` on submit + results on incident page | 8 | | | |
 | Fri 4 Dec · leave | AI hosting + deploy; 30–40 KB entries; ChromaDB + Recommendation agent; Report agent PDF; analytics API; reviewer category correction; full redeploy + end-to-end check | 8 | | | |
 | Sat 5 Dec | Analytics dashboard (stat cards, Recharts, Leaflet hotspots); seed to 60–100; full redeploy | 4 | | | |
