@@ -101,12 +101,65 @@ UNCERTAIN_PROMPTS = [
     "a blurry, dark photo where nothing is visible",
 ]
 
-# ---------- Agent 3 · Duplicate: starting thresholds from the plan ----------
+# ---------- Text embeddings (Duplicate and Recommendation agents) ----------
+# all-MiniLM-L6-v2: 384 numbers per text. Loaded with plain transformers + mean
+# pooling, so sentence-transformers (and its scipy/scikit-learn DLLs, which Smart
+# App Control may block) is not needed. Same vectors as sentence-transformers.
+TEXT_MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
+TEXT_MAX_TOKENS = 256
+
+# ---------- Agent 3 · Duplicate (FR-12) ----------
+# The Node API sends only earlier reports within this distance and time window;
+# the agent checks both again, so it is correct on its own (and in unit tests).
 DUPLICATE_MAX_DISTANCE_M = 100
 DUPLICATE_MAX_HOURS = 72
+# Inside the window, a report is a likely duplicate if EITHER its photo OR its
+# description is at least this similar (cosine) to an earlier report's.
+# Starting values from the plan; checked on 20 built pairs on Thu 10 Dec.
 DUPLICATE_IMAGE_SIMILARITY = 0.90
 DUPLICATE_TEXT_SIMILARITY = 0.80
 
-# ---------- Agent 4 · Priority bands: High >= 0.70, Medium 0.40-0.69, Low < 0.40 ----------
+# ---------- Agent 4 · Priority (FR-13, NFR-06) ----------
+# score = sum(weight x value) over the factors below; every value is 0..1 and
+# the weights add up to 1, so the score is 0..1. Each factor's contribution is
+# returned, which is what "Why High?" shows on the incident page.
+PRIORITY_WEIGHTS = {
+    "issueSeverity": 0.30,      # how harmful the category is
+    "sensitiveLocation": 0.25,  # near a school, hospital, water body or homes
+    "affectedArea": 0.25,       # small / medium / large, as the citizen chose
+    "recurrence": 0.20,         # other reports within 200 m in the last 30 days
+}
+# Severity per category, 0..1 (project-defined, explained in report chapter 4)
+CATEGORY_SEVERITY = {
+    "smoke": 0.90,          # open burning: immediate health risk (air quality)
+    "sewage": 0.85,         # disease risk, often near homes
+    "fallen_tree": 0.75,    # blocks roads, risk to people and power lines
+    "water_leak": 0.70,     # wastes drinking water, damages roads
+    "mixed_waste": 0.60,    # attracts pests, may be burned later
+    "plastic_waste": 0.50,  # chokes drains, slower harm
+    "uncertain": 0.50,      # unknown: middle value until a reviewer decides
+}
+# Most sensitive location wins when several are ticked; none ticked = 0
+SENSITIVE_LOCATION_SCORES = {"hospital": 1.0, "school": 1.0, "water_body": 0.9, "residential": 0.7}
+AFFECTED_AREA_SCORES = {"small": 0.3, "medium": 0.6, "large": 1.0}
+# This many nearby reports in 30 days (or more) gives the full recurrence value
+RECURRENCE_SATURATION = 5
+# Bands: High >= 0.70, Medium 0.40-0.69, Low < 0.40
 PRIORITY_HIGH = 0.70
 PRIORITY_MEDIUM = 0.40
+
+# ---------- Agent 5 · Recommendation (FR-14) ----------
+KB_PATH = Path(__file__).resolve().parents[1] / "knowledge_base" / "kb.json"
+# "auto": ChromaDB when it can be imported (the Linux host), otherwise an
+# in-memory cosine search with the same results (Windows: Smart App Control
+# blocks ChromaDB's gRPC DLL, issues log #7). "chroma" or "memory" force one.
+KB_BACKEND = os.getenv("KB_BACKEND", "auto")
+KB_COLLECTION = "ecoresolve_kb"
+# Entries searched; the best one becomes the recommendation
+KB_TOP_K = 3
+
+# ---------- Agent 6 · Report (FR-15) ----------
+PDF_IMAGE_TIMEOUT_S = 10
+# Times in the PDF are shown in Indian Standard Time (UTC+5:30)
+REPORT_UTC_OFFSET_MINUTES = 330
+REPORT_TZ_LABEL = "IST"

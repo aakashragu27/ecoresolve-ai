@@ -3,29 +3,40 @@ import time
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import FastAPI
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field
 
-from app import config
-from app.agents import intake, vision
+from app import config, pipeline
+from app.agents import recommend, report, text_embedder, vision
 
 log = logging.getLogger("ecoresolve.ai")
+
+Category = Literal["plastic_waste", "mixed_waste", "water_leak", "smoke", "sewage", "fallen_tree", "uncertain"]
+
+
+def _load(name: str, fn) -> None:
+    try:
+        started = time.perf_counter()
+        fn()
+        log.warning("%s loaded in %.1f s", name, time.perf_counter() - started)
+    except Exception as err:  # the service still starts; the agent falls back (FR-19)
+        log.error("Could not load %s: %s", name, err)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Load CLIP once at startup (a few seconds), not on the first citizen's request
+    # Load the models once at startup (seconds), not on the first citizen's request
     if config.LOAD_MODELS:
-        try:
-            started = time.perf_counter()
-            vision.load_model()
-            log.warning("CLIP loaded in %.1f s", time.perf_counter() - started)
-        except Exception as err:  # the service still starts; vision falls back (FR-19)
-            log.error("Could not load CLIP: %s", err)
+        _load("CLIP", vision.load_model)
+        _load("MiniLM", text_embedder.load_model)
+    # The knowledge base loads either way: with MiniLM it is a vector search
+    # (ChromaDB or in-memory), without it a keyword search
+    _load("Knowledge base", recommend.load)
     yield
 
 
-app = FastAPI(title="EcoResolve AI service", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="EcoResolve AI service", version="1.0.0", lifespan=lifespan)
 
 
 # ---------- Request contract (sent by the Node API) ----------
@@ -36,7 +47,7 @@ class Location(BaseModel):
 
 class NearbyIncident(BaseModel):
     incidentId: str
-    distanceM: float
+    distanceM: float = Field(ge=0)
     reportedAt: str
     imageEmbedding: list[float] = []
     textEmbedding: list[float] = []
@@ -52,10 +63,17 @@ class AnalyzeRequest(BaseModel):
     reportedAt: str
     nearby: list[NearbyIncident] = []          # within 100 m and 72 h
     reportsNearbyLast30d: int = Field(default=0, ge=0)  # within 200 m and 30 days
+    # Set on a re-run after a reviewer corrected the category (FR-16): priority
+    # and recommendation then use it instead of the AI's category
+    reviewerCategory: Category | None = None
 
 
-def _ms(started: float) -> int:
-    return round((time.perf_counter() - started) * 1000)
+class ReportRequest(BaseModel):
+    # The incident exactly as GET /api/incidents/:id returns it; the PDF reads
+    # only the fields it needs, so extra fields are allowed
+    model_config = ConfigDict(extra="allow")
+    incident: dict
+    statusHistory: list[dict] = []
 
 
 # ---------- Endpoints ----------
@@ -63,69 +81,35 @@ def _ms(started: float) -> int:
 def health():
     return {
         "ok": True,
-        "modelsLoaded": vision.is_loaded(),
-        "mode": "partial",  # agents 1-2 live; 3-5 stubbed until Thu 3 / Fri 4 Dec
+        "modelsLoaded": vision.is_loaded() and text_embedder.is_loaded(),
         "agents": {
             "intake": "live",
             "vision": "live" if vision.is_loaded() else "unavailable",
-            "duplicate": "stub",
-            "priority": "stub",
-            "recommendation": "stub",
+            "duplicate": "live" if text_embedder.is_loaded() else "photo only",
+            "priority": "live",
+            "recommendation": recommend.mode(),  # chroma | memory | keyword
+            "report": "live",
         },
+        "knowledgeBaseEntries": recommend.entry_count(),
     }
 
 
 @app.post("/analyze")
 def analyze(req: AnalyzeRequest):
-    run_log = []
+    """Agents 1-5. Always 200 for a valid request: failures are in runLog."""
+    return pipeline.run(req.model_dump())
 
-    # Agent 1 · Intake (live)
-    started = time.perf_counter()
-    intake_result = intake.run(req.description, req.imageUrl)
-    run_log.append({"agent": "intake", "ms": _ms(started), "ok": True,
-                    "outputSummary": f"valid={intake_result['valid']}, masked={intake_result['maskedCount']}"})
 
-    # Agent 2 · Vision (live). A failure never fails the request: the result
-    # becomes "uncertain" + needsReview and the error is logged (FR-18, FR-19)
-    started = time.perf_counter()
-    image_embedding: list[float] = []
+@app.post("/report/pdf")
+def report_pdf(req: ReportRequest):
+    """Agent 6: the incident as a PDF (FR-15)."""
+    if not req.incident.get("_id"):
+        raise HTTPException(status_code=422, detail="incident._id is required")
     try:
-        vision_result, image_embedding = vision.run(req.imageUrl)
-        run_log.append({"agent": "vision", "ms": _ms(started), "ok": True,
-                        "outputSummary": f"{vision_result['category']} {vision_result['confidence']}"})
+        pdf = report.build_pdf(req.incident, req.statusHistory)
     except Exception as err:
-        vision_result = vision.fallback(str(err))
-        run_log.append({"agent": "vision", "ms": _ms(started), "ok": False, "error": str(err)})
-
-    # Agents 3-5: still the fixed stub values. Each is replaced on its plan day;
-    # the shape never changes, so the Node API never changes.
-    for agent in ("duplicate", "priority", "recommendation"):
-        run_log.append({"agent": agent, "ms": 0, "ok": True, "outputSummary": "stub"})
-
-    return {
-        "intake": intake_result,
-        "vision": vision_result,
-        "duplicate": {
-            "isDuplicate": False,
-            "matchId": None,
-            "imageSimilarity": 0.62,
-            "textSimilarity": 0.41,
-            "distanceM": 42,
-        },
-        "priority": {
-            "score": 0.74,
-            "band": "High",
-            "factors": [
-                {"name": "issueSeverity", "value": 0.5, "weight": 0.30, "contribution": 0.15}
-            ],
-        },
-        "recommendation": {
-            "department": "Solid Waste Management",
-            "precautions": ["Keep children away from the dump site"],
-            "actionSteps": ["Log with the ward office", "Schedule collection"],
-            "sources": [{"title": "Source title", "url": "#"}],
-        },
-        # text: filled by MiniLM with the Duplicate agent on Thu 3 Dec
-        "embeddings": {"image": image_embedding, "text": []},
-        "runLog": run_log,
-    }
+        log.exception("PDF failed")
+        raise HTTPException(status_code=500, detail=f"Could not build the PDF: {err}") from err
+    name = f"incident-{report.short_id(req.incident['_id'])}.pdf"
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})

@@ -31,7 +31,7 @@ def test_analyze_returns_the_contract_shape():
     assert res.status_code == 200
     assert set(res.json()) == {
         "intake", "vision", "duplicate", "priority",
-        "recommendation", "embeddings", "runLog",
+        "recommendation", "embeddings", "runLog", "totalMs",
     }
 
 
@@ -66,3 +66,34 @@ def test_analyze_rejects_a_short_description():
 def test_analyze_rejects_an_unknown_affected_area():
     bad = {**VALID_REQUEST, "affectedArea": "huge"}
     assert client.post("/analyze", json=bad).status_code == 422
+
+
+def test_analyze_runs_the_live_priority_and_recommendation_agents():
+    body = client.post("/analyze", json=VALID_REQUEST).json()
+    assert body["priority"]["band"] in {"High", "Medium", "Low"}
+    assert body["recommendation"]["sources"]
+    assert isinstance(body["totalMs"], int)
+
+
+def test_analyze_accepts_a_reviewer_category():
+    body = client.post("/analyze", json={**VALID_REQUEST, "reviewerCategory": "sewage"}).json()
+    assert body["priority"]["basedOnCategory"] == "sewage"
+
+
+def test_health_lists_every_agent():
+    agents = client.get("/health").json()["agents"]
+    assert set(agents) == {"intake", "vision", "duplicate", "priority", "recommendation", "report"}
+
+
+def test_report_pdf_returns_a_pdf():
+    incident = {"_id": "6741f0c2a1b2c3d4e5f60718", "description": "Plastic near the gate",
+                "status": "submitted", "ai": {"status": "pending"}, "createdAt": "2026-12-03T04:45:00Z"}
+    res = client.post("/report/pdf", json={"incident": incident, "statusHistory": []})
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+    assert res.content.startswith(b"%PDF")
+    assert "incident-F60718.pdf" in res.headers["content-disposition"]
+
+
+def test_report_pdf_needs_an_incident_id():
+    assert client.post("/report/pdf", json={"incident": {}}).status_code == 422
