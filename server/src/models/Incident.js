@@ -33,25 +33,42 @@ const aiSchema = new Schema(
     category: { type: String, enum: CATEGORIES },
     confidence: { type: Number, min: 0, max: 1 },
     needsReview: { type: Boolean, default: false },
+    // Best real category even when "uncertain", shown to the reviewer (added Phase B)
+    bestGuess: { type: String, enum: CATEGORIES },
     scores: { type: Schema.Types.Mixed }, // per-category scores from CLIP
+    // Agent 1 result summary (the masked text itself goes to incident.description)
+    intake: {
+      valid: Boolean,
+      maskedCount: Number,
+      errors: [String],
+    },
     duplicate: {
       isDuplicate: Boolean,
       matchId: { type: Schema.Types.ObjectId, ref: 'Incident' },
       imageSimilarity: Number,
       textSimilarity: Number,
       distanceM: Number,
+      candidatesChecked: Number,
+      reason: String,
     },
     priority: {
       score: Number,
       band: { type: String, enum: ['High', 'Medium', 'Low'] },
       factors: [{ _id: false, name: String, value: Number, weight: Number, contribution: Number }],
+      basedOnCategory: String,
     },
     recommendation: {
       department: String,
       precautions: [String],
       actionSteps: [String],
       sources: [{ _id: false, title: String, url: String }],
+      entryKey: String, // which knowledge-base entry was chosen
+      matchScore: Number,
+      retrieval: String, // chroma | memory | keyword
+      basedOnCategory: String,
     },
+    error: String, // why the last run failed (shown to reviewers)
+    analyzedAt: Date,
     // 512 numbers (CLIP) and 384 numbers (MiniLM). Large, so hidden by default
     embeddings: {
       type: new Schema({ image: [Number], text: [Number] }, { _id: false }),
@@ -91,5 +108,6 @@ const incidentSchema = new Schema(
 incidentSchema.index({ location: '2dsphere' }); // nearby queries (duplicate agent)
 incidentSchema.index({ status: 1, createdAt: -1 }); // reviewer list
 incidentSchema.index({ reporterId: 1, createdAt: -1 }); // My Reports
+incidentSchema.index({ 'ai.priority.score': -1, createdAt: -1 }); // queue sorted by priority
 
 export default mongoose.model('Incident', incidentSchema);
