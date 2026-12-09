@@ -24,6 +24,11 @@ RUN python -c "from transformers import CLIPModel, CLIPProcessor, AutoModel, Aut
 CLIPModel.from_pretrained('openai/clip-vit-base-patch32'); CLIPProcessor.from_pretrained('openai/clip-vit-base-patch32'); \
 AutoModel.from_pretrained('sentence-transformers/all-MiniLM-L6-v2'); AutoTokenizer.from_pretrained('sentence-transformers/all-MiniLM-L6-v2')"
 
+# The models are now inside the image. Offline mode stops transformers from
+# asking huggingface.co for updates on every cold start (slower, and it can
+# fail or be rate-limited), so a cold start only reads the files from disk.
+ENV HF_HUB_OFFLINE=1     TRANSFORMERS_OFFLINE=1
+
 COPY --chown=user app ./app
 COPY --chown=user knowledge_base ./knowledge_base
 

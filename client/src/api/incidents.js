@@ -24,8 +24,18 @@ export const correctCategory = (id, category) =>
 export const rerunAnalysis = (id) => api.post(`/incidents/${id}/analyze`).then((r) => r.data);
 
 // FR-15: fetches the PDF with the token, then saves it through a temporary link
+// The server waits for a sleeping AI service (cold start) and retries once, so
+// the first click can take a minute or two; the timeout leaves room for that.
 export async function downloadReport(id) {
-  const res = await api.get(`/incidents/${id}/report.pdf`, { responseType: 'blob', timeout: 90_000 });
+  const get = () => api.get(`/incidents/${id}/report.pdf`, { responseType: 'blob', timeout: 300_000 });
+  let res;
+  try {
+    res = await get();
+  } catch (err) {
+    // One automatic retry when the service was still waking up (Issue 3, A7 check)
+    if (![502, 503, 504].includes(err?.response?.status)) throw err;
+    res = await get();
+  }
   const url = URL.createObjectURL(res.data);
   const a = document.createElement('a');
   a.href = url;

@@ -97,3 +97,19 @@ def test_report_pdf_returns_a_pdf():
 
 def test_report_pdf_needs_an_incident_id():
     assert client.post("/report/pdf", json={"incident": {}}).status_code == 422
+
+
+def test_pdf_recommendation_is_retrieved_when_the_analysis_has_none():
+    from app import main
+    from app.agents import recommend
+
+    recommend.load()  # keyword mode: no models in tests
+    incident = {"_id": "6741f0c2a1b2c3d4e5f60718", "description": "Plastic bottles dumped by the roadside",
+                "ai": {"status": "failed"}, "reviewerCategory": None}
+    rec = main.recommendation_for_pdf(incident)
+    assert rec["retrievedForPdf"] is True
+    assert rec["department"] and rec["precautions"] and rec["actionSteps"] and rec["sources"]
+    res = client.post("/report/pdf", json={"incident": {**incident, "status": "submitted",
+                                                        "location": {"coordinates": [77.1, 11.0]}},
+                                           "statusHistory": []})
+    assert res.status_code == 200 and res.content.startswith(b"%PDF")

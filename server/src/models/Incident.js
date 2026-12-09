@@ -68,6 +68,7 @@ const aiSchema = new Schema(
       basedOnCategory: String,
     },
     error: String, // why the last run failed (shown to reviewers)
+    autoRetries: { type: Number, default: 0 }, // runs started by the sweeper (analysisSweeper.js)
     analyzedAt: Date,
     // 512 numbers (CLIP) and 384 numbers (MiniLM). Large, so hidden by default
     embeddings: {
@@ -91,6 +92,12 @@ const incidentSchema = new Schema(
     },
     location: { type: pointSchema, required: true },
     address: { type: String, trim: true, maxlength: 200 },
+    // Readable place name for the pin, from reverse geocoding (OpenStreetMap)
+    place: {
+      name: String,
+      fullAddress: String,
+      source: String,
+    },
     sensitiveLocations: [{ type: String, enum: SENSITIVE_LOCATIONS }],
     affectedArea: { type: String, enum: AFFECTED_AREAS, required: true },
     status: { type: String, enum: STATUSES, default: 'submitted' },

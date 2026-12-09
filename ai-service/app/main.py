@@ -100,13 +100,39 @@ def analyze(req: AnalyzeRequest):
     return pipeline.run(req.model_dump())
 
 
+def recommendation_for_pdf(incident: dict) -> dict | None:
+    """FR-14 in the PDF when the stored analysis has no recommendation (the AI run
+    failed or is still pending): agent 5 retrieves one from the knowledge base now.
+    Category: the reviewer's correction, else the AI's category or best guess, else
+    "uncertain" (searches every category). Returns None if nothing can be found."""
+    ai = incident.get("ai") or {}
+    category = (incident.get("reviewerCategory") or ai.get("category") or ai.get("bestGuess")
+                or recommend.UNCERTAIN)
+    description = incident.get("description") or ""
+    try:
+        embedding = text_embedder.embed_one(description) if text_embedder.is_loaded() else []
+    except Exception:  # noqa: BLE001 (falls back to the keyword search)
+        embedding = []
+    try:
+        rec = recommend.run(category, description, embedding)
+    except Exception as err:  # noqa: BLE001
+        log.warning("No recommendation for the PDF: %s", err)
+        return None
+    return {**rec, "retrievedForPdf": True}
+
+
 @app.post("/report/pdf")
 def report_pdf(req: ReportRequest):
     """Agent 6: the incident as a PDF (FR-15)."""
     if not req.incident.get("_id"):
         raise HTTPException(status_code=422, detail="incident._id is required")
+    incident = req.incident
+    if not ((incident.get("ai") or {}).get("recommendation") or {}).get("department"):
+        rec = recommendation_for_pdf(incident)
+        if rec:
+            incident = {**incident, "ai": {**(incident.get("ai") or {}), "recommendation": rec}}
     try:
-        pdf = report.build_pdf(req.incident, req.statusHistory)
+        pdf = report.build_pdf(incident, req.statusHistory)
     except Exception as err:
         log.exception("PDF failed")
         raise HTTPException(status_code=500, detail=f"Could not build the PDF: {err}") from err

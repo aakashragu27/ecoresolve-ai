@@ -12,11 +12,14 @@ One-time setup (guide, step B1-B4):
 Run from the repo root:
   powershell -ExecutionPolicy Bypass -File ai-service\scripts\deploy_cloudrun.ps1
   powershell -ExecutionPolicy Bypass -File ai-service\scripts\deploy_cloudrun.ps1 -Memory 3Gi   # if the logs show "out of memory"
+  powershell -ExecutionPolicy Bypass -File ai-service\scripts\deploy_cloudrun.ps1 -MinInstances 1  # demo day: no cold starts (billed while idle)
 #>
 param(
     [string]$Service = 'ecoresolve-ai',
     [string]$Region = 'us-central1',   # a Tier 1 region: cheapest, free tier applies
-    [string]$Memory = '2Gi'            # models need about 0.6 GB; 2 GiB leaves room for torch at inference
+    [string]$Memory = '2Gi',           # models need about 0.6 GB; 2 GiB leaves room for torch at inference
+    [int]$MinInstances = 0,            # 0 = sleeps when idle (free). 1 = always warm, uses trial credit
+    [int]$Cpu = 1                      # 2 shortens the cold start (CLIP took 58-81 s to load on 1 vCPU)
 )
 $ErrorActionPreference = 'Stop'
 $src = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -26,7 +29,7 @@ if (-not (Get-Command gcloud -ErrorAction SilentlyContinue)) {
 }
 $project = (gcloud config get-value project 2>$null)
 if (-not $project) { throw 'No project set. Run: gcloud config set project <project-id>' }
-Write-Host "Project: $project  Service: $Service  Region: $Region  Memory: $Memory"
+Write-Host "Project: $project  Service: $Service  Region: $Region  Memory: $Memory  CPU: $Cpu  Min instances: $MinInstances"
 
 # APIs that "deploy --source" needs (no-op if already on)
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
@@ -46,18 +49,19 @@ foreach ($role in 'roles/run.builder', 'roles/serviceusage.serviceUsageConsumer'
 Write-Host "Build service account $buildSa has roles/run.builder (new grants take 1-2 min to apply)"
 
 # --max-instances 1 caps cost; --min-instances 0 lets it sleep (free when idle);
-# --cpu-boost speeds up the model load on a cold start.
+# --cpu-boost speeds up the model load on a cold start; --timeout 300 lets a
+# request that arrives during a cold start wait for it (the API retries too).
 gcloud run deploy $Service `
     --source $src `
     --region $Region `
     --port 7860 `
     --memory $Memory `
-    --cpu 1 `
+    --cpu $Cpu `
     --cpu-boost `
-    --min-instances 0 `
+    --min-instances $MinInstances `
     --max-instances 1 `
     --concurrency 4 `
-    --timeout 120 `
+    --timeout 300 `
     --allow-unauthenticated `
     --quiet
 if ($LASTEXITCODE -ne 0) { throw 'Deploy failed. Read the Cloud Build log link printed above.' }

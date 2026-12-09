@@ -93,6 +93,13 @@ Newest entries go at the bottom. This feeds report chapter 5 (Implementation) an
 - **Fix:** grant it `roles/run.builder` and `roles/serviceusage.serviceUsageConsumer`. The deploy script now does this on every run. Result: the deploy on 8 Dec at 22:37 succeeded with the roles granted.
 - **Lesson:** the full error was in the local gcloud log (`%APPDATA%\gcloud\logs`), not in Cloud Build, because the build never started.
 
+## 12. A7 end-to-end check on a phone: first analysis and first PDF fail after idle
+
+- **Symptom (9 Dec):** a report submitted from a phone showed "AI analysis could not run yet"; the PDF downloaded only on the second click; Add photo opened only the camera; the PDF showed the location as `11.00416, 77.10859 (lat, lng)` and had no recommendation.
+- **Cause:** Cloud Run logs showed cold starts of **77-141 s** (CLIP load 58-81 s). `/analyze` at 15:28:58 answered `200` after **107 s**, but Node gives up at 60 s, so the run was stored as failed. The first PDF request queued behind the same cold start and also hit the 60 s timeout. The camera-only picker came from `capture="environment"`. The PDF had no recommendation because the analysis had failed.
+- **Fix:** Node wakes the AI service (`/health`, 240 s budget) before `/analyze` and `/report/pdf`, retries cold-start errors (3 tries), and a sweeper re-runs failed or stuck analyses every 5 min. Cloud Run timeout raised to 300 s; the image runs Hugging Face in offline mode. Separate Take photo / Upload from device buttons, with large photos resized in the browser. Place names from OpenStreetMap Nominatim are stored on the incident and shown on the page and in the PDF. The PDF always has a Recommended action section, each part citing its source, retrieved on demand when the stored analysis has none.
+- **Lesson:** "works when warm" isn't the same as "works on first use". Test after the service has been idle for 15 min, not right after a deploy.
+
 ---
 
 ## Template for new entries

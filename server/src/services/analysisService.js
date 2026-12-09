@@ -17,6 +17,35 @@ export const RECURRENCE_DAYS = 30;
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_NEARBY = 20;
 
+// Retries for errors a sleeping AI service causes (see aiClient.js). Between
+// tries the incident stays "pending", so the citizen keeps seeing "AI is
+// analysing" instead of a failure. Attempt n waits n x AI_RETRY_DELAY_MS first.
+const attempts = () => Math.max(1, Number.parseInt(process.env.AI_ATTEMPTS, 10) || 3);
+const retryDelayMs = () => {
+  const v = Number(process.env.AI_RETRY_DELAY_MS);
+  return Number.isFinite(v) && v >= 0 ? v : 20_000;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Calls /analyze, waking the service first and retrying cold-start errors.
+// Returns { result, tries }; throws the last error (with .tries) when all fail.
+export async function analyzeWithRetry(payload) {
+  const max = attempts();
+  for (let tryNo = 1; ; tryNo += 1) {
+    try {
+      // /health waits out a cold start with its own long timeout, so the
+      // /analyze timeout only has to cover the analysis itself
+      await aiClient.wake().catch(() => {});
+      return { result: await aiClient.analyze(payload), tries: tryNo };
+    } catch (err) {
+      err.tries = tryNo;
+      if (tryNo >= max || !aiClient.isRetryable(err)) throw err;
+      console.warn(`AI analysis try ${tryNo}/${max} failed (${err.message}); retrying`);
+      await sleep(retryDelayMs() * tryNo);
+    }
+  }
+}
+
 const toPoint = (incident) => {
   const [lng, lat] = incident.location.coordinates;
   return { lat, lng };
@@ -124,7 +153,8 @@ export async function runAnalysis(incidentId, trigger = 'submit') {
     incident = await Incident.findById(incidentId).select('+descriptionRaw').lean();
     if (!incident) return;
     const { docs, count } = await findNearby(incident);
-    const result = await aiClient.analyze(buildAnalyzePayload(incident, docs, count));
+    const { result, tries } = await analyzeWithRetry(buildAnalyzePayload(incident, docs, count));
+    if (tries > 1) console.log(`AI analysis for ${incidentId} succeeded on try ${tries}`);
 
     await Incident.updateOne({ _id: incident._id }, buildAiUpdate(result, incident));
     const steps = runLogToSteps(result.runLog);
@@ -136,8 +166,11 @@ export async function runAnalysis(incidentId, trigger = 'submit') {
       totalMs: Date.now() - started,
     });
   } catch (err) {
-    const message =
-      err.name === 'TimeoutError' ? 'AI service did not answer within 60 s' : err.message || String(err);
+    const base =
+      err.name === 'TimeoutError'
+        ? `AI service did not answer within ${Math.round(aiClient.aiTimeoutMs() / 1000)} s`
+        : err.message || String(err);
+    const message = err.tries > 1 ? `${base} (after ${err.tries} tries)` : base;
     console.warn(`AI analysis failed for ${incidentId}: ${message}`);
     try {
       await Incident.updateOne(

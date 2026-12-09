@@ -93,6 +93,26 @@ class IncidentPDF(FPDF):
         self.set_font("Helvetica", "", 9.5)
         self.multi_cell(0, 5.5, latin1(value), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
+    def link_row(self, label: str, text: str, url: str):
+        """A label + a clickable link (opens the map app from the PDF)."""
+        self.set_font("Helvetica", "B", 9.5)
+        self.cell(45, 5.5, latin1(label))
+        self.set_font("Helvetica", "U", 9.5)
+        self.set_text_color(21, 101, 192)
+        self.cell(0, 5.5, latin1(text), link=url, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.set_text_color(0, 0, 0)
+
+    def subheading(self, text: str, source_ref: str | None = None):
+        """A bold line such as "Precautions", with its source reference beside it."""
+        self.set_font("Helvetica", "B", 9.5)
+        self.cell(self.get_string_width(latin1(text)) + 2, 6, latin1(text))
+        if source_ref:
+            self.set_font("Helvetica", "", 8.5)
+            self.set_text_color(*GREY)
+            self.cell(0, 6, latin1(f"(Source {source_ref})"))
+            self.set_text_color(0, 0, 0)
+        self.ln(6)
+
     def para(self, text: str, size: float = 9.5):
         self.set_font("Helvetica", "", size)
         self.multi_cell(0, 5, latin1(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
@@ -133,6 +153,65 @@ def _photo(pdf: IncidentPDF, url: str | None):
         pdf.set_text_color(0, 0, 0)
 
 
+def maps_url(lat: float, lng: float) -> str:
+    return f"https://www.google.com/maps/search/?api=1&query={lat:.6f},{lng:.6f}"
+
+
+def location_text(incident: dict) -> str | None:
+    """The pin as a place name (Issue 4); the coordinates only when no name is known."""
+    place = (incident.get("place") or {}).get("name")
+    if place:
+        return place
+    coords = (incident.get("location") or {}).get("coordinates") or []
+    return f"{coords[1]:.5f}, {coords[0]:.5f}" if len(coords) == 2 else None
+
+
+def source_refs(sources: list[dict]) -> list[tuple[str, dict]]:
+    """[("[1]", source), ...]: numbered so each part of the recommendation can cite one."""
+    usable = [s for s in sources or [] if s.get("title") or s.get("url")]
+    return [(f"[{i}]", s) for i, s in enumerate(usable, 1)]
+
+
+def _recommendation(pdf: "IncidentPDF", rec: dict):
+    """FR-14 in the PDF: department, precautions and action steps, each with its source."""
+    pdf.heading("Recommended action")
+    if not rec.get("department"):
+        pdf.para("No recommendation is available yet. It appears once the AI analysis has run.")
+        return
+    refs = source_refs(rec.get("sources"))
+    ref = ", ".join(r for r, _ in refs) or None
+    if rec.get("retrievedForPdf"):
+        pdf.set_text_color(*GREY)
+        pdf.para("Note: the AI analysis has not completed for this report, so this recommendation was "
+                 "retrieved from the knowledge base when the PDF was generated, using the report's "
+                 f"category ({CATEGORY_LABELS.get(rec.get('basedOnCategory'), rec.get('basedOnCategory') or '-')}) "
+                 "and description. A reviewer should confirm it.", 8.5)
+        pdf.set_text_color(0, 0, 0)
+    pdf.subheading("Responsible department", ref)
+    pdf.para(rec["department"])
+    if rec.get("precautions"):
+        pdf.subheading("Precautions", ref)
+        pdf.items(rec["precautions"])
+    if rec.get("actionSteps"):
+        pdf.subheading("Action steps", ref)
+        pdf.items(rec["actionSteps"], numbered=True)
+    if refs:
+        pdf.subheading("Sources")
+        pdf.set_font("Helvetica", "", 8.5)
+        for r, s in refs:
+            pdf.cell(8, 5, r)
+            title = latin1(s.get("title") or s.get("url"))
+            if s.get("url"):
+                pdf.multi_cell(0, 5, f"{title} - {latin1(s['url'])}", link=s["url"],
+                               new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            else:
+                pdf.multi_cell(0, 5, title, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    if rec.get("entryTitle") or rec.get("entryKey"):
+        pdf.set_text_color(*GREY)
+        pdf.para(f"Knowledge-base entry: {rec.get('entryTitle') or rec.get('entryKey')}", 8)
+        pdf.set_text_color(0, 0, 0)
+
+
 def build_pdf(incident: dict, status_history: list[dict], include_photo: bool = True) -> bytes:
     ai = incident.get("ai") or {}
     pdf = IncidentPDF(format="A4")
@@ -167,8 +246,11 @@ def build_pdf(incident: dict, status_history: list[dict], include_photo: bool = 
     reporter = incident.get("reporterId")
     if isinstance(reporter, dict) and reporter.get("name"):  # only sent for reviewers (NFR-04)
         pdf.row("Reported by", f"{reporter['name']} ({reporter.get('email', '')})")
+    if location_text(incident):
+        pdf.row("Location", location_text(incident))
     if len(coords) == 2:
-        pdf.row("Location", f"{coords[1]:.5f}, {coords[0]:.5f} (lat, lng)")
+        pdf.link_row("Map", f"Open in Google Maps ({coords[1]:.5f}, {coords[0]:.5f})",
+                     maps_url(coords[1], coords[0]))
     if incident.get("address"):
         pdf.row("Landmark", incident["address"])
     near = [SENSITIVE_LABELS.get(s, s) for s in incident.get("sensitiveLocations") or []]
@@ -182,7 +264,10 @@ def build_pdf(incident: dict, status_history: list[dict], include_photo: bool = 
 
     # AI analysis
     pdf.heading("AI analysis")
-    if ai.get("status") != "done":
+    if ai.get("status") == "failed":
+        pdf.para("The AI analysis could not run for this report. A reviewer can re-run it from the "
+                 "review page; the report itself is saved.")
+    elif ai.get("status") != "done":
         pdf.para("The AI analysis has not finished for this incident yet.")
     else:
         dup = ai.get("duplicate") or {}
@@ -210,23 +295,8 @@ def build_pdf(incident: dict, status_history: list[dict], include_photo: bool = 
                 total.cell("")
                 total.cell(f"{prio['score']:.3f}")
 
-    # Recommendation
-    rec = ai.get("recommendation") or {}
-    if rec.get("department"):
-        pdf.heading("Recommended action")
-        pdf.row("Department", rec["department"])
-        if rec.get("precautions"):
-            pdf.set_font("Helvetica", "B", 9.5)
-            pdf.cell(0, 6, "Precautions", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-            pdf.items(rec["precautions"])
-        if rec.get("actionSteps"):
-            pdf.set_font("Helvetica", "B", 9.5)
-            pdf.cell(0, 6, "Action steps", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-            pdf.items(rec["actionSteps"], numbered=True)
-        for s in rec.get("sources") or []:
-            pdf.set_text_color(*GREY)
-            pdf.para(f"Source: {s.get('title')} - {s.get('url')}", 8.5)
-            pdf.set_text_color(0, 0, 0)
+    # Recommendation (FR-14): always a section, each part citing its source
+    _recommendation(pdf, ai.get("recommendation") or {})
 
     # Status history
     pdf.heading("Status history")
