@@ -1,6 +1,7 @@
 import 'dotenv/config'; // reads server/.env into process.env (on Render, values come from the dashboard)
 import mongoose from 'mongoose';
 import app from './app.js';
+import { startAnalysisSweeper } from './services/analysisSweeper.js';
 
 const PORT = process.env.PORT || 4000;
 
@@ -40,6 +41,8 @@ async function start() {
     // 0.0.0.0 so Render's proxy can reach the app inside its container
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`API listening on port ${PORT}`);
+      console.log(`AI service: ${process.env.AI_SERVICE_URL || 'http://localhost:8000 (AI_SERVICE_URL not set)'}`);
+      startAnalysisSweeper(); // wakes the AI service and re-runs failed analyses
     });
   } catch (err) {
     console.error('Could not connect to MongoDB:', err.message);

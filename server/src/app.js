@@ -6,6 +6,7 @@ import authRouter from './routes/auth.js';
 import incidentsRouter from './routes/incidents.js';
 import analyticsRouter from './routes/analytics.js';
 import usersRouter from './routes/users.js';
+import geoRouter from './routes/geo.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
 // The Express app without a database connection or a port,
@@ -35,6 +36,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/incidents', incidentsRouter);
 app.use('/api/analytics', analyticsRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/geo', geoRouter);
 
 // Any other address, and any error: the project's error format
 app.use(notFound);

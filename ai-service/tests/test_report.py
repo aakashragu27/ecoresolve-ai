@@ -59,3 +59,33 @@ def test_times_are_shown_in_ist():
 
 def test_short_id_is_the_last_six_characters():
     assert report.short_id("6741f0c2a1b2c3d4e5f60718") == "F60718"
+
+
+# ---------- A7 fixes: place names (Issue 4) and sourced recommendation (Issue 5) ----------
+def test_location_is_the_place_name_when_known():
+    named = {**INCIDENT, "place": {"name": "Nethaji Nagar, Rathinapuri, Coimbatore"}}
+    assert report.location_text(named) == "Nethaji Nagar, Rathinapuri, Coimbatore"
+    assert report.location_text(INCIDENT) == "13.08270, 80.27070"
+    assert report.location_text({}) is None
+
+
+def test_maps_url_points_at_the_pin():
+    assert report.maps_url(11.00416, 77.10859) == \
+        "https://www.google.com/maps/search/?api=1&query=11.004160,77.108590"
+
+
+def test_source_refs_are_numbered_and_skip_empty_sources():
+    refs = report.source_refs([{"title": "MoEFCC", "url": "https://moef.gov.in/"}, {}, {"url": "https://x"}])
+    assert [r for r, _ in refs] == ["[1]", "[2]"]
+    assert report.source_refs(None) == []
+
+
+def test_pdf_builds_for_a_failed_analysis_with_a_retrieved_recommendation():
+    rec = {**INCIDENT["ai"]["recommendation"], "retrievedForPdf": True, "basedOnCategory": "mixed_waste"}
+    failed = {**INCIDENT, "place": {"name": "Rathinapuri, Coimbatore"}, "ai": {"status": "failed", "recommendation": rec}}
+    assert report.build_pdf(failed, HISTORY[:1], include_photo=False).startswith(b"%PDF")
+
+
+def test_pdf_builds_without_any_recommendation():
+    bare = {**INCIDENT, "ai": {"status": "failed"}}
+    assert report.build_pdf(bare, HISTORY[:1], include_photo=False).startswith(b"%PDF")

@@ -18,10 +18,13 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import AddAPhotoIcon from '@mui/icons-material/AddAPhoto';
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
+import PhotoLibraryIcon from '@mui/icons-material/PhotoLibrary';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import MapPicker from '../components/MapPicker.jsx';
 import { createIncident } from '../api/incidents.js';
+import { reverseGeocode } from '../api/geo.js';
+import { prepareImage } from '../utils/prepareImage.js';
 import { readError } from '../api/client.js';
 import { AFFECTED_AREA_OPTIONS, SENSITIVE_LOCATION_OPTIONS } from '../constants/labels.js';
 
@@ -51,12 +54,15 @@ function validate({ photo, description, location, affectedArea }) {
 
 export default function ReportIssue() {
   const navigate = useNavigate();
-  const fileInput = useRef(null);
+  const cameraInput = useRef(null); // opens the camera directly (capture)
+  const galleryInput = useRef(null); // opens the gallery / file picker
+  const [preparing, setPreparing] = useState(false);
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState('');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');
   const [location, setLocation] = useState(null); // { lat, lng }
+  const [placeName, setPlaceName] = useState({ state: 'idle', name: '' });
   const [gps, setGps] = useState(() =>
     'geolocation' in navigator
       ? { state: 'locating', message: '' }
@@ -98,6 +104,25 @@ export default function ReportIssue() {
     requestPosition(); // ask once when the form opens
   }, [requestPosition]);
 
+  // Issue 4: show the pin as a place name, looked up 0.8 s after the pin stops moving
+  useEffect(() => {
+    if (!location) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setPlaceName((p) => ({ ...p, state: 'loading' }));
+      try {
+        const place = await reverseGeocode(location.lat, location.lng);
+        if (!cancelled) setPlaceName({ state: place ? 'done' : 'none', name: place?.name || '' });
+      } catch {
+        if (!cancelled) setPlaceName({ state: 'none', name: '' });
+      }
+    }, 800);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [location]);
+
   // "Use my location" button
   function locateMe() {
     if (!('geolocation' in navigator)) return;
@@ -105,9 +130,13 @@ export default function ReportIssue() {
     requestPosition();
   }
 
-  function handlePhoto(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function handlePhoto(e) {
+    const picked = e.target.files?.[0];
+    e.target.value = ''; // picking the same file again still fires onChange
+    if (!picked) return;
+    setPreparing(true);
+    const file = await prepareImage(picked); // shrinks big phone photos, converts WebP/HEIC
+    setPreparing(false);
     setPhoto(file);
     setPreview(URL.createObjectURL(file));
     setErrors((prev) => ({ ...prev, photo: photoError(file) }));
@@ -181,19 +210,47 @@ export default function ReportIssue() {
                   <Typography color="text.secondary">A clear photo helps the AI categorise the issue.</Typography>
                 </Box>
               )}
-              <Button variant="outlined" startIcon={<AddAPhotoIcon />} onClick={() => fileInput.current?.click()}>
-                {photo ? 'Change photo' : 'Add photo'}
-              </Button>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                <Button
+                  variant="outlined"
+                  startIcon={<PhotoCameraIcon />}
+                  onClick={() => cameraInput.current?.click()}
+                  disabled={preparing}
+                  fullWidth
+                >
+                  Take photo
+                </Button>
+                <Button
+                  variant="outlined"
+                  startIcon={<PhotoLibraryIcon />}
+                  onClick={() => galleryInput.current?.click()}
+                  disabled={preparing}
+                  fullWidth
+                >
+                  {photo ? 'Choose another photo' : 'Upload from device'}
+                </Button>
+              </Stack>
+              {/* capture opens the camera straight away; without it the phone shows its gallery/files picker */}
               <input
-                ref={fileInput}
+                ref={cameraInput}
                 type="file"
-                accept="image/jpeg,image/png"
+                accept="image/*"
                 capture="environment"
                 hidden
                 onChange={handlePhoto}
-                aria-label="Photo of the issue"
+                aria-label="Take a photo of the issue"
               />
-              <FormHelperText>{errors.photo || 'JPG or PNG, up to 5 MB'}</FormHelperText>
+              <input
+                ref={galleryInput}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={handlePhoto}
+                aria-label="Upload a photo of the issue from this device"
+              />
+              <FormHelperText>
+                {preparing ? 'Preparing photo…' : errors.photo || 'Camera or gallery photo. Large photos are resized automatically (max 5 MB).'}
+              </FormHelperText>
             </FormControl>
           </CardContent>
         </Card>
@@ -227,6 +284,13 @@ export default function ReportIssue() {
               {gps.state === 'locating' ? 'Finding you…' : 'Use my location'}
             </Button>
           </Stack>
+          {location && (
+            <Typography variant="body2" sx={{ mt: 0.5 }} aria-live="polite">
+              {placeName.state === 'loading' && 'Finding the place name…'}
+              {placeName.state === 'done' && `📍 ${placeName.name}`}
+              {placeName.state === 'none' && `📍 ${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`}
+            </Typography>
+          )}
           <FormHelperText>
             {errors.lat || gps.message || 'Tap the map or drag the pin to the exact spot.'}
           </FormHelperText>

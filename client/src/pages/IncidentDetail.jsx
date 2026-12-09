@@ -25,6 +25,7 @@ import PriorityBadge from '../components/PriorityBadge.jsx';
 import { IncidentMap } from '../components/MapPicker.jsx';
 import { downloadReport, fetchIncident } from '../api/incidents.js';
 import { readError } from '../api/client.js';
+import { mapsLink } from '../api/geo.js';
 import { isReviewer, useAuth } from '../context/useAuth.js';
 import {
   AFFECTED_AREA_OPTIONS,
@@ -36,7 +37,10 @@ import {
 } from '../constants/labels.js';
 
 const POLL_MS = 5_000; // "The incident page polls every 5 seconds"
-const MAX_POLLS = 24; // stop after 2 minutes; a refresh starts again
+// Stop after 6 minutes; a refresh starts again. The server now waits out an AI
+// cold start and retries, so a first analysis after idle can take a few minutes.
+const MAX_POLLS = 72;
+const SLOW_AFTER_POLLS = 6; // after ~30 s, explain the wait
 
 const FACTOR_LABELS = {
   issueSeverity: 'Issue severity',
@@ -48,11 +52,16 @@ const FACTOR_LABELS = {
 const labelFor = (options, value) => options.find((o) => o.value === value)?.label || value;
 const catLabel = (c) => CATEGORY_LABELS[c] || c;
 
-function AiAnalysis({ ai, reviewerCategory, reviewer }) {
+function AiAnalysis({ ai, reviewerCategory, reviewer, slow }) {
   if (!ai || ai.status === 'pending') {
     return (
       <Stack spacing={1}>
         <Typography color="text.secondary">AI is analysing your report…</Typography>
+        {slow && (
+          <Typography variant="body2" color="text.secondary">
+            The AI service is starting up after a quiet period. This can take a minute or two; the page updates by itself.
+          </Typography>
+        )}
         <Skeleton variant="text" />
         <Skeleton variant="text" width="60%" />
       </Stack>
@@ -61,8 +70,8 @@ function AiAnalysis({ ai, reviewerCategory, reviewer }) {
   if (ai.status === 'failed') {
     return (
       <Alert severity="warning">
-        AI analysis could not run yet. The report is saved
-        {reviewer ? '. Use "Re-run AI" below once the AI service is awake.' : ' and a reviewer can re-run the analysis.'}
+        AI analysis could not run yet. The report is saved and the analysis is retried automatically
+        {reviewer ? '. You can also use "Re-run AI" below.' : '; a reviewer can also re-run it.'}
         {reviewer && ai.error && <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>Reason: {ai.error}</Typography>}
       </Alert>
     );
@@ -216,6 +225,7 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0); // bump to load again (and restart polling)
   const [pdfState, setPdfState] = useState({ busy: false, error: '' });
+  const [slow, setSlow] = useState(false);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -231,9 +241,13 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
         setData(result);
         setError('');
         // Keep polling while the AI pipeline is still running
-        if (result.incident.ai?.status === 'pending' && polls < MAX_POLLS) {
+        const pending = result.incident.ai?.status === 'pending';
+        setSlow(pending && polls >= SLOW_AFTER_POLLS);
+        // A failed run is retried by the server, so check back now and then
+        const failed = result.incident.ai?.status === 'failed';
+        if ((pending || failed) && polls < MAX_POLLS) {
           polls += 1;
-          timer = setTimeout(load, POLL_MS);
+          timer = setTimeout(load, failed ? 6 * POLL_MS : POLL_MS);
         }
       } catch (err) {
         if (!cancelled) setError(readError(err).message);
@@ -254,8 +268,8 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
       setPdfState({ busy: false, error: '' });
     } catch (err) {
       // A blob response hides the JSON error; show a plain message instead
-      const message = err?.response?.status === 502
-        ? 'The report service is waking up. Try again in a minute.'
+      const message = [502, 503, 504].includes(err?.response?.status)
+        ? 'The report service is still starting up. Try again in a minute.'
         : readError(err).message;
       setPdfState({ busy: false, error: message });
     }
@@ -303,6 +317,11 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
           {pdfState.busy ? 'Preparing PDF…' : 'PDF'}
         </Button>
       </Stack>
+      {pdfState.busy && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Preparing the PDF. If the report service was asleep this can take up to a minute; the download starts by itself.
+        </Alert>
+      )}
       {pdfState.error && <Alert severity="warning" sx={{ mb: 2 }}>{pdfState.error}</Alert>}
 
       <Grid container spacing={3}>
@@ -333,6 +352,13 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
                 <Chip size="small" variant="outlined" label={`Assigned: ${incident.assignedDepartment}`} />
               )}
             </Stack>
+            <Box>
+              <Typography variant="body2" color="text.secondary">Location</Typography>
+              <Typography>{incident.place?.name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`}</Typography>
+              <Link href={mapsLink(lat, lng)} target="_blank" rel="noopener noreferrer" variant="body2">
+                Open in Google Maps
+              </Link>
+            </Box>
             {incident.address && (
               <Typography variant="body2">Landmark: {incident.address}</Typography>
             )}
@@ -350,7 +376,7 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
             <Card>
               <CardContent>
                 <Typography variant="h3" component="h2" gutterBottom>AI analysis</Typography>
-                <AiAnalysis ai={incident.ai} reviewerCategory={incident.reviewerCategory} reviewer={reviewer} />
+                <AiAnalysis ai={incident.ai} reviewerCategory={incident.reviewerCategory} reviewer={reviewer} slow={slow} />
               </CardContent>
             </Card>
             <Recommendation rec={incident.ai?.recommendation} reviewer={reviewer} />

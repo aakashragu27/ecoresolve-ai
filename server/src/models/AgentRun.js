@@ -20,7 +20,7 @@ const agentRunSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    trigger: { type: String, enum: ['submit', 'rerun'], required: true },
+    trigger: { type: String, enum: ['submit', 'rerun', 'auto-retry'], required: true },
     ok: { type: Boolean, required: true }, // false if any agent failed
     steps: [stepSchema],
     totalMs: Number, // whole pipeline time

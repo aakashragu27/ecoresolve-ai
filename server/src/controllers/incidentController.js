@@ -14,12 +14,14 @@ import {
 import { deleteIncidentPhoto, uploadIncidentPhoto } from '../services/cloudinary.js';
 import { runAnalysis } from '../services/analysisService.js';
 import * as aiClient from '../services/aiClient.js';
+import { reverseGeocode } from '../services/geocoder.js';
 import HttpError from '../utils/httpError.js';
 
 const REVIEWER_ROLES = ['reviewer', 'admin'];
 const isReviewerRole = (role) => REVIEWER_ROLES.includes(role);
 // A re-run is refused while a run started less than this long ago may still be going
-const RERUN_LOCK_MS = 90_000;
+// (a run now waits out a cold start and retries, so it can take a few minutes)
+const RERUN_LOCK_MS = 5 * 60_000;
 
 // Multipart forms send arrays either as repeated fields or as one JSON string
 function toArray(raw) {
@@ -35,6 +37,20 @@ function toArray(raw) {
 
 function assertObjectId(id) {
   if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'NOT_FOUND', 'Incident not found');
+}
+
+// Adds a readable place name to an incident that has none yet and saves it.
+// Used after a submit and when an older report is opened. Never throws.
+export async function ensurePlace(incident) {
+  if (incident?.place?.name) return incident.place;
+  const [lng, lat] = incident?.location?.coordinates || [];
+  const place = await reverseGeocode(lat, lng);
+  if (place) {
+    await Incident.updateOne({ _id: incident._id }, { $set: { place } }).catch((err) =>
+      console.warn(`Could not save the place name for ${incident._id}: ${err.message}`),
+    );
+  }
+  return place;
 }
 
 // FR-04 rules. Pure function: unit-tested in tests/validation.test.js
@@ -169,6 +185,7 @@ export async function createIncident(req, res) {
   // Order of work: answer the citizen at once, then analyse in the background.
   // runAnalysis never throws; a failure is stored as ai.status = "failed" (FR-19).
   res.status(201).json({ incident });
+  ensurePlace(incident.toObject()); // place name for the pin, in the background
   runAnalysis(incident._id, 'submit');
 }
 
@@ -220,6 +237,11 @@ async function loadIncidentForUser(req) {
     throw new HttpError(403, 'FORBIDDEN', 'You can only open your own reports');
   }
   if (!isReviewer) delete incident.ai?.error; // technical detail, reviewers only
+  // Reports saved before place names existed (or while the geocoder was down)
+  if (!incident.place?.name) {
+    const place = await ensurePlace(incident);
+    if (place) incident.place = place;
+  }
 
   const history = await StatusHistory.find({ incidentId: id })
     .sort({ createdAt: 1 })
@@ -318,12 +340,26 @@ export async function correctCategory(req, res) {
 export async function downloadReport(req, res) {
   const { incident, statusHistory } = await loadIncidentForUser(req);
   delete incident.descriptionRaw; // the PDF only ever shows the masked text
+  // Issue 3 (A7 check): the first click hit a sleeping AI service and timed out,
+  // so only the second click worked. Now a cold-start error wakes the service
+  // (waiting for /health) first, and a cold-start error gets one more try within the same click.
   let pdf;
   try {
+    await aiClient.wake().catch(() => {}); // instant when awake; waits out a cold start
     pdf = await aiClient.reportPdf({ incident, statusHistory });
   } catch (err) {
-    console.warn('PDF failed:', err.message);
-    throw new HttpError(502, 'AI_UNAVAILABLE', 'The report service is waking up. Try again in a minute');
+    if (!aiClient.isRetryable(err)) {
+      console.warn('PDF failed:', err.message);
+      throw new HttpError(502, 'AI_UNAVAILABLE', 'The report could not be generated. Try again in a minute');
+    }
+    console.warn(`PDF try 1 failed (${err.message}); waking the AI service and retrying`);
+    try {
+      await aiClient.wake();
+      pdf = await aiClient.reportPdf({ incident, statusHistory });
+    } catch (err2) {
+      console.warn('PDF failed after retry:', err2.message);
+      throw new HttpError(502, 'AI_UNAVAILABLE', 'The report service is waking up. Try again in a minute');
+    }
   }
   const name = `incident-${String(incident._id).slice(-6).toUpperCase()}.pdf`;
   res.set('Content-Type', 'application/pdf');
