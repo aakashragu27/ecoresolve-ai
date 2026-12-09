@@ -22,6 +22,54 @@ export const STATUS_META = {
   duplicate: { label: 'Duplicate', bg: 'transparent', fg: '#546E7A', outlined: true },
 };
 
+// Same flow as STATUS_TRANSITIONS in server/src/constants/enums.js (the API is the real check)
+export const STATUS_TRANSITIONS = {
+  submitted: ['verified', 'rejected', 'duplicate'],
+  verified: ['assigned', 'rejected'],
+  assigned: ['in_progress'],
+  in_progress: ['resolved'],
+  resolved: [],
+  rejected: [],
+  duplicate: [],
+};
+export const NOTE_REQUIRED = ['rejected', 'duplicate'];
+
+export const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, m]) => ({ value, label: m.label }));
+export const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }));
+export const REVIEWER_CATEGORY_OPTIONS = CATEGORY_OPTIONS.filter((o) => o.value !== 'uncertain');
+
+// Departments a reviewer can assign to (the AI's recommendation is pre-filled)
+export const DEPARTMENTS = [
+  'Solid Waste Management',
+  'Storm Water Drains',
+  'Water Supply (Metro Water)',
+  'Sewerage (Metro Water)',
+  'Parks and Tree Maintenance',
+  'Electricity Board',
+  'Fire and Rescue Services',
+  'Pollution Control Board',
+  'Public Health',
+  'Ward Office',
+];
+
+export const BAND_COLOURS = {
+  High: { bg: '#FFEBEE', fg: '#B71C1C', dot: '#D32F2F' },
+  Medium: { bg: '#FFF8E1', fg: '#8D5A00', dot: '#F9A825' },
+  Low: { bg: '#E8F5E9', fg: '#1B5E20', dot: '#388E3C' },
+};
+
+// The category shown everywhere: the reviewer's correction wins (FR-16)
+export const effectiveCategory = (incident) => incident?.reviewerCategory || incident?.ai?.category;
+
+export const timeAgo = (iso) => {
+  const mins = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (mins < 60) return `${Math.max(mins, 1)} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? '1 day ago' : `${days} days ago`;
+};
+
 export const SENSITIVE_LOCATION_OPTIONS = [
   { value: 'school', label: 'School' },
   { value: 'hospital', label: 'Hospital' },
