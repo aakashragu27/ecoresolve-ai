@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "test": "node --test \"tests/**/*.test.js\""
+    "test": "node --test \"tests/**/*.test.js\"",
+    "seed": "node src/seed/seed.js",
+    "seed:demo": "node src/seed/seed.js --count 80",
+    "kb:load": "node src/seed/loadKnowledge.js"
   },
   "keywords": [],
   "type": "module",

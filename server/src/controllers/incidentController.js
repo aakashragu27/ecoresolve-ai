@@ -1,10 +1,25 @@
 import mongoose from 'mongoose';
 import { Incident, StatusHistory } from '../models/index.js';
-import { AFFECTED_AREAS, SENSITIVE_LOCATIONS } from '../constants/enums.js';
+import {
+  AFFECTED_AREAS,
+  AI_STATUSES,
+  CATEGORIES,
+  NOTE_REQUIRED,
+  PRIORITY_BANDS,
+  REVIEWER_CATEGORIES,
+  SENSITIVE_LOCATIONS,
+  STATUSES,
+  STATUS_TRANSITIONS,
+} from '../constants/enums.js';
 import { deleteIncidentPhoto, uploadIncidentPhoto } from '../services/cloudinary.js';
+import { runAnalysis } from '../services/analysisService.js';
+import * as aiClient from '../services/aiClient.js';
 import HttpError from '../utils/httpError.js';
 
 const REVIEWER_ROLES = ['reviewer', 'admin'];
+const isReviewerRole = (role) => REVIEWER_ROLES.includes(role);
+// A re-run is refused while a run started less than this long ago may still be going
+const RERUN_LOCK_MS = 90_000;
 
 // Multipart forms send arrays either as repeated fields or as one JSON string
 function toArray(raw) {
@@ -18,7 +33,11 @@ function toArray(raw) {
   }
 }
 
-// FR-04 rules. Pure function: unit-tested in tests/incidentValidation.test.js
+function assertObjectId(id) {
+  if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'NOT_FOUND', 'Incident not found');
+}
+
+// FR-04 rules. Pure function: unit-tested in tests/validation.test.js
 export function validateIncidentInput(body = {}, file) {
   const errors = {};
   const description = typeof body.description === 'string' ? body.description.trim() : '';
@@ -51,6 +70,65 @@ export function validateIncidentInput(body = {}, file) {
   };
 }
 
+// FR-09 body rules, checked before any database read. Pure, unit-tested.
+export function validateStatusChange(body = {}) {
+  const errors = {};
+  const to = body.to;
+  const note = typeof body.note === 'string' ? body.note.trim() : '';
+  const department = typeof body.department === 'string' ? body.department.trim() : '';
+
+  if (!STATUSES.includes(to)) errors.to = `Status must be one of: ${STATUSES.join(', ')}`;
+  if (NOTE_REQUIRED.includes(to) && !note) errors.note = 'A note is required for Rejected and Duplicate';
+  if (note.length > 500) errors.note = 'Note must be 500 characters or fewer';
+  if (to === 'assigned' && !department) errors.department = 'Choose the department to assign';
+  if (department.length > 100) errors.department = 'Department must be 100 characters or fewer';
+  if (body.duplicateOf !== undefined && body.duplicateOf !== null && body.duplicateOf !== '' &&
+      !mongoose.isValidObjectId(body.duplicateOf)) {
+    errors.duplicateOf = 'Not a valid incident id';
+  }
+  return { errors, value: { to, note, department, duplicateOf: body.duplicateOf || null } };
+}
+
+// Pure: is this move in the status flow?
+export const canMove = (from, to) => Boolean(STATUS_TRANSITIONS[from]?.includes(to));
+
+// FR-08 query rules. Pure, unit-tested. Returns { errors, filter, sort, page, limit }
+export function parseQueueQuery(q = {}) {
+  const errors = {};
+  const filter = {};
+  if (q.status) {
+    if (STATUSES.includes(q.status)) filter.status = q.status;
+    else errors.status = 'Unknown status';
+  }
+  if (q.category) {
+    if (CATEGORIES.includes(q.category)) {
+      // The reviewer's correction wins over the AI's category
+      filter.$or = [
+        { reviewerCategory: q.category },
+        { reviewerCategory: null, 'ai.category': q.category },
+      ];
+    } else errors.category = 'Unknown category';
+  }
+  if (q.band) {
+    if (PRIORITY_BANDS.includes(q.band)) filter['ai.priority.band'] = q.band;
+    else errors.band = 'Band must be High, Medium or Low';
+  }
+  if (q.aiStatus) {
+    if (AI_STATUSES.includes(q.aiStatus)) filter['ai.status'] = q.aiStatus;
+    else errors.aiStatus = 'Unknown AI status';
+  }
+  if (q.needsReview === 'true') {
+    // Still waiting for a person: low confidence and no correction yet
+    filter['ai.needsReview'] = true;
+    filter.reviewerCategory = null;
+  }
+  const page = Math.max(1, Number.parseInt(q.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(q.limit, 10) || 20));
+  const sort =
+    q.sort === 'newest' ? { createdAt: -1 } : { 'ai.priority.score': -1, createdAt: -1 }; // priority first
+  return { errors, filter, sort, page, limit };
+}
+
 // POST /api/incidents — citizen, multipart with field "photo" (FR-04, FR-05)
 export async function createIncident(req, res) {
   const { errors, value } = validateIncidentInput(req.body, req.file);
@@ -64,8 +142,7 @@ export async function createIncident(req, res) {
   try {
     incident = await Incident.create({
       reporterId: req.user.id,
-      // Until the Intake agent (Mon 30 Nov) returns maskedDescription,
-      // the shown description is the raw text. The pipeline overwrites it.
+      // Shown as typed until agent 1 returns the masked text, which replaces it
       description: value.description,
       descriptionRaw: value.description,
       image,
@@ -89,25 +166,48 @@ export async function createIncident(req, res) {
     throw err;
   }
 
-  // Respond at once; the AI pipeline is wired in on Thu 3 Dec (FR-19 order of work)
+  // Order of work: answer the citizen at once, then analyse in the background.
+  // runAnalysis never throws; a failure is stored as ai.status = "failed" (FR-19).
   res.status(201).json({ incident });
+  runAnalysis(incident._id, 'submit');
 }
 
 // GET /api/incidents/mine — citizen, newest first (FR-06)
 export async function listMyIncidents(req, res) {
   const incidents = await Incident.find({ reporterId: req.user.id })
     .sort({ createdAt: -1 })
-    .select('description image.url status ai.status ai.category ai.priority.band ai.priority.score createdAt')
+    .select('description image.url status ai.status ai.category ai.priority.band ai.priority.score reviewerCategory createdAt')
     .lean();
   res.json({ incidents });
 }
 
-// GET /api/incidents/:id — owner or reviewer, with status history (FR-07)
-export async function getIncident(req, res) {
-  const { id } = req.params;
-  if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'NOT_FOUND', 'Incident not found');
+// GET /api/incidents — reviewer queue with filters (FR-08), highest priority first
+export async function listIncidents(req, res) {
+  const { errors, filter, sort, page, limit } = parseQueueQuery(req.query);
+  if (Object.keys(errors).length) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid filter', errors);
+  }
+  const [incidents, total] = await Promise.all([
+    Incident.find(filter)
+      .sort(sort)
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .select(
+        'description image.url address status ai.status ai.category ai.bestGuess ai.confidence ' +
+          'ai.needsReview ai.priority.band ai.priority.score ai.duplicate.isDuplicate reviewerCategory createdAt',
+      )
+      .lean(),
+    Incident.countDocuments(filter),
+  ]);
+  res.json({ incidents, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+}
 
-  const isReviewer = REVIEWER_ROLES.includes(req.user.role);
+// Shared by the incident page and the PDF: the incident as this user may see it
+async function loadIncidentForUser(req) {
+  const { id } = req.params;
+  assertObjectId(id);
+
+  const isReviewer = isReviewerRole(req.user.role);
   const query = Incident.findById(id);
   // NFR-04: the raw description and the reporter's identity are for reviewers only
   if (isReviewer) query.select('+descriptionRaw').populate('reporterId', 'name email');
@@ -119,6 +219,7 @@ export async function getIncident(req, res) {
   if (!isReviewer && String(ownerId) !== req.user.id) {
     throw new HttpError(403, 'FORBIDDEN', 'You can only open your own reports');
   }
+  if (!isReviewer) delete incident.ai?.error; // technical detail, reviewers only
 
   const history = await StatusHistory.find({ incidentId: id })
     .sort({ createdAt: 1 })
@@ -130,6 +231,102 @@ export async function getIncident(req, res) {
     ...h,
     changedBy: isReviewer ? h.changedBy : { role: h.changedBy?.role },
   }));
+  return { incident, statusHistory };
+}
 
-  res.json({ incident, statusHistory });
+// GET /api/incidents/:id — owner or reviewer, with status history (FR-07)
+export async function getIncident(req, res) {
+  res.json(await loadIncidentForUser(req));
+}
+
+// PATCH /api/incidents/:id/status — reviewer (FR-09). 409 if the move is not allowed
+export async function changeStatus(req, res) {
+  const { errors, value } = validateStatusChange(req.body);
+  if (Object.keys(errors).length) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields', errors);
+  }
+  assertObjectId(req.params.id);
+
+  const incident = await Incident.findById(req.params.id).select('status ai.duplicate duplicateOf').lean();
+  if (!incident) throw new HttpError(404, 'NOT_FOUND', 'Incident not found');
+  if (!canMove(incident.status, value.to)) {
+    throw new HttpError(409, 'INVALID_TRANSITION', `Cannot move from ${incident.status} to ${value.to}`);
+  }
+
+  const set = { status: value.to, reviewedBy: req.user.id };
+  if (value.to === 'assigned') set.assignedDepartment = value.department;
+  if (value.to === 'resolved') set.resolvedAt = new Date();
+  if (value.to === 'duplicate') {
+    const original = value.duplicateOf || incident.duplicateOf || incident.ai?.duplicate?.matchId;
+    if (original) set.duplicateOf = original;
+  }
+
+  // Only update if nobody changed the status in the meantime
+  const updated = await Incident.findOneAndUpdate(
+    { _id: incident._id, status: incident.status },
+    { $set: set },
+    { new: true },
+  ).lean();
+  if (!updated) {
+    throw new HttpError(409, 'INVALID_TRANSITION', 'The status was changed by someone else. Reload the page');
+  }
+
+  const entry = await StatusHistory.create({
+    incidentId: incident._id,
+    from: incident.status,
+    to: value.to,
+    note: value.note || undefined,
+    changedBy: req.user.id,
+  });
+  res.json({ incident: updated, history: entry });
+}
+
+// POST /api/incidents/:id/analyze — reviewer re-runs the AI pipeline (FR-19)
+export async function rerunAnalysis(req, res) {
+  assertObjectId(req.params.id);
+  const incident = await Incident.findById(req.params.id).select('ai.status updatedAt').lean();
+  if (!incident) throw new HttpError(404, 'NOT_FOUND', 'Incident not found');
+  if (incident.ai?.status === 'pending' && Date.now() - new Date(incident.updatedAt) < RERUN_LOCK_MS) {
+    throw new HttpError(409, 'ANALYSIS_RUNNING', 'The AI is already analysing this report');
+  }
+  await Incident.updateOne({ _id: incident._id }, { $set: { 'ai.status': 'pending' } });
+  res.status(202).json({ ai: { status: 'pending' } });
+  runAnalysis(incident._id, 'rerun');
+}
+
+// PATCH /api/incidents/:id/category — reviewer corrects the AI (FR-16)
+export async function correctCategory(req, res) {
+  const { category } = req.body || {};
+  if (!REVIEWER_CATEGORIES.includes(category)) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Choose one of the 6 categories', {
+      category: `Allowed: ${REVIEWER_CATEGORIES.join(', ')}`,
+    });
+  }
+  assertObjectId(req.params.id);
+  const incident = await Incident.findByIdAndUpdate(
+    req.params.id,
+    { $set: { reviewerCategory: category, reviewedBy: req.user.id } },
+    { new: true },
+  )
+    .select('reviewerCategory ai.category reviewedBy')
+    .lean();
+  if (!incident) throw new HttpError(404, 'NOT_FOUND', 'Incident not found');
+  res.json({ incident });
+}
+
+// GET /api/incidents/:id/report.pdf — owner or reviewer (FR-15). Agent 6 builds it.
+export async function downloadReport(req, res) {
+  const { incident, statusHistory } = await loadIncidentForUser(req);
+  delete incident.descriptionRaw; // the PDF only ever shows the masked text
+  let pdf;
+  try {
+    pdf = await aiClient.reportPdf({ incident, statusHistory });
+  } catch (err) {
+    console.warn('PDF failed:', err.message);
+    throw new HttpError(502, 'AI_UNAVAILABLE', 'The report service is waking up. Try again in a minute');
+  }
+  const name = `incident-${String(incident._id).slice(-6).toUpperCase()}.pdf`;
+  res.set('Content-Type', 'application/pdf');
+  res.set('Content-Disposition', `attachment; filename="${name}"`);
+  res.send(pdf);
 }

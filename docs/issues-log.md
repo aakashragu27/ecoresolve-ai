@@ -11,6 +11,9 @@ Newest entries go at the bottom. This feeds report chapter 5 (Implementation) an
 | 4 | 17 Nov 2026 | AI stub · tests | Starlette warning about `httpx` | Fixed 2 Dec |
 | 5 | 2 Dec 2026 | Vision agent · install | PyTorch and `kernels` DLLs blocked by Smart App Control | Fixed |
 | 6 | 2 Dec 2026 | Vision agent · tuning | CLIP over-confident, threshold had no effect | Fixed (re-check with own photos) |
+| 7 | 7 Dec 2026 | Recommendation agent · install | ChromaDB's gRPC DLL blocked by Smart App Control | Worked around |
+| 8 | 7 Dec 2026 | Duplicate agent · install | sentence-transformers not needed for MiniLM | Avoided |
+| 9 | 7 Dec 2026 | Report agent | PDF 3 MB because the photo was embedded uncompressed | Fixed |
 
 ---
 
@@ -56,6 +59,39 @@ Newest entries go at the bottom. This feeds report chapter 5 (Implementation) an
 - **Fix:** added `VISION_LOGIT_SCALE = 50` to `config.py` (a softer softmax). Accuracy stayed at 20/28, and wrong auto-accepted results fell from 7 to 4, because those now go to Needs review (3 reviews became 7). 0.45 is now the balance point of the sweep. Prompt changes alone, and scoring each catch-all prompt separately, did not help (20/28 and 19/28).
 - **Lesson:** a threshold only works if the scores are calibrated. Check how the confidences are spread before tuning the threshold. Re-run with my own 20 photos, because 28 public photos with noisy labels are only a first check.
 - **Update 5 Dec (own photos, 25):** before tuning, accuracy 19/25, Needs review 5, wrong auto-accepted 5. After 5 prompt changes (fallen tree, smoke, water leak, sewage reworded, catch-all; one change reverted), accuracy 23/25, Needs review 5, wrong auto-accepted 2. Threshold kept at 0.45: the sweep now peaks there (92%; 0.40 gives 88%, 0.50 gives 88%). Scale kept at 50. Details: docs/report/vision-evaluation-notes.md, Run 2.
+
+## 7. ChromaDB's gRPC DLL blocked by Smart App Control
+
+- **Symptom:** `import chromadb` failed with *"ImportError: DLL load failed while importing cygrpc: An Application Control policy has blocked this file"* (tested in a throw-away venv with chromadb 1.5.9).
+- **Cause:** ChromaDB pulls in `grpcio` (for OpenTelemetry), whose compiled module is blocked by Smart App Control, the same mechanism as #5.
+- **Fix:** `app/kb_store.py` has two stores with the same `add()`/`query()` methods: `ChromaStore` (used when ChromaDB imports, which is the case on the Linux host) and `MemoryStore` (plain-Python cosine search, used on Windows and in the tests). `KB_BACKEND=auto` picks ChromaDB if it can. `requirements.txt` installs ChromaDB only on non-Windows (`; sys_platform != "win32"`). A Linux dry-run resolve (`pip install --dry-run --platform manylinux…`) confirmed that chromadb 1.5.9 installs alongside the pinned torch 2.9.1, transformers 4.57.6 and tokenizers 0.22.2. `GET /health` shows which store is live (`"recommendation": "chroma"` on the host).
+- **Lesson:** with 35 entries the two stores return the same ranking, so the fallback costs nothing. Keep the interface small so a library can be swapped without touching the agent.
+
+## 8. sentence-transformers not needed for MiniLM
+
+- **Risk (from the 2 Dec status, risk #1):** `sentence-transformers` brings scipy and scikit-learn, two more packages with native DLLs that Smart App Control might block.
+- **Fix:** `app/agents/text_embedder.py` loads `sentence-transformers/all-MiniLM-L6-v2` with plain `transformers` (`AutoTokenizer` + `AutoModel`) and does the mean pooling itself, which is all sentence-transformers does for this model. It loaded first time; 384 numbers per text; "plastic dumped near school" vs "plastic waste near the school gate" = 0.80, vs "tree fell on road" = 0.25.
+- **Lesson:** check what a library actually does before adding it; sometimes it is 10 lines.
+
+## 9. PDF 3 MB because the photo was embedded uncompressed
+
+- **Symptom:** the first incident PDF with a photo was 3.0 MB.
+- **Cause:** fpdf2 stores a PIL image losslessly. A local test photo was not resized (only Cloudinary URLs get the 640 px copy).
+- **Fix:** the Report agent shrinks the photo to 800 px and re-encodes it as JPEG (quality 80) before embedding. The same PDF is now 100 KB.
+
+## 10. Hugging Face Docker Spaces now need a paid plan
+
+- **Symptom (7 Dec):** on huggingface.co/new-space, Gradio and Docker show **Paid** and are disabled: "Gradio and Docker Spaces require a paid plan. Static Spaces stay free for everyone."
+- **Cause:** a Hugging Face policy change in 2026, not my account. Static Spaces can't run Python.
+- **Fix:** kept the Dockerfile and deployed it to Google Cloud Run instead (`ai-service/scripts/deploy_cloudrun.ps1`, 2 GiB, min 0 / max 1 instances). The models measured about 600 MB after loading. Result (9 Dec): deployed to `https://ecoresolve-ai-qnotztafla-uc.a.run.app`, build `SUCCESS`; `/health` shows `modelsLoaded: true`, every agent live, `recommendation: chroma`, 35 KB entries. A cold start took **78 s**, longer than the 60 s timeout on Node to AI, so the first analysis after idle can fail, and Re-run AI (FR-19) recovers it. Wake the service before demos.
+- **Lesson:** free tiers change without warning. Packaging the service as a plain Docker image meant switching hosts needed no code change.
+
+## 11. Cloud Run source deploy: 403 "default service account is missing required IAM permissions"
+
+- **Symptom (8 Dec):** `deploy_cloudrun.ps1` failed at `gcloud run deploy` with `PERMISSION_DENIED: Build failed because the default service account is missing required IAM permissions ... Grant the caller the roles/serviceusage.serviceUsageConsumer role`. No Cloud Build run appeared, because the request was refused before the build.
+- **Cause:** source deploys build as the Compute Engine default service account (`<number>-compute@developer.gserviceaccount.com`). New Google Cloud projects no longer give it the Editor role automatically, so it had **no roles**: confirmed with `gcloud projects get-iam-policy`.
+- **Fix:** grant it `roles/run.builder` and `roles/serviceusage.serviceUsageConsumer`. The deploy script now does this on every run. Result: the deploy on 8 Dec at 22:37 succeeded with the roles granted.
+- **Lesson:** the full error was in the local gcloud log (`%APPDATA%\gcloud\logs`), not in Cloud Build, because the build never started.
 
 ---
 

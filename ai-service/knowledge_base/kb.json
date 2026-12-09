@@ -1,0 +1,616 @@
+[
+  {
+    "key": "plastic-roadside-dump-01",
+    "category": "plastic_waste",
+    "title": "Plastic bags and bottles dumped by the roadside",
+    "precautions": [
+      "Do not burn the plastic; burning releases toxic smoke",
+      "Wear gloves if you must touch the waste",
+      "Keep children and animals away from the pile"
+    ],
+    "department": "Solid Waste Management",
+    "actionSteps": [
+      "Verify the location and size of the dump from the photo",
+      "Assign the ward's conservancy team to collect and segregate the plastic",
+      "Send recyclable plastic to the nearest material recovery facility",
+      "Check the spot again after 7 days for repeat dumping"
+    ],
+    "source": { "title": "MoEFCC: Plastic Waste Management Rules, 2016 (amended 2021)", "url": "https://moef.gov.in/" }
+  },
+  {
+    "key": "plastic-drain-blockage-02",
+    "category": "plastic_waste",
+    "title": "Plastic waste choking a drain or canal",
+    "precautions": [
+      "Stay away from the drain edge, especially after rain",
+      "Do not try to clear the blockage by hand",
+      "Report any overflow onto the road at once"
+    ],
+    "department": "Storm Water Drains",
+    "actionSteps": [
+      "Inspect the drain section and estimate the length blocked",
+      "Desilt and remove the plastic with drain-cleaning equipment",
+      "Hand the removed plastic to Solid Waste Management for disposal",
+      "Install or repair a trash screen at the drain inlet",
+      "Schedule a pre-monsoon check for this drain"
+    ],
+    "source": { "title": "CPHEEO: Manual on Storm Water Drainage Systems", "url": "https://cpheeo.gov.in/" }
+  },
+  {
+    "key": "plastic-water-body-03",
+    "category": "plastic_waste",
+    "title": "Plastic litter floating in a lake, pond or canal",
+    "precautions": [
+      "Do not enter the water to collect litter",
+      "Avoid contact with the water if it smells or looks discoloured",
+      "Do not feed animals near the littered area"
+    ],
+    "department": "Solid Waste Management",
+    "actionSteps": [
+      "Confirm whether the water body is managed by the corporation or another agency",
+      "Arrange a boat or net clean-up of the floating plastic",
+      "Find and stop the source, such as a nearby dump or outfall",
+      "Put up 'No dumping' signs on the banks"
+    ],
+    "source": { "title": "WHO fact sheet: Dengue and severe dengue (water-holding litter and mosquito breeding)", "url": "https://www.who.int/news-room/fact-sheets/detail/dengue-and-severe-dengue" }
+  },
+  {
+    "key": "plastic-single-use-shop-04",
+    "category": "plastic_waste",
+    "title": "Banned single-use plastic littered near shops or markets",
+    "precautions": [
+      "Do not burn or bury the plastic",
+      "Keep the area clear for pedestrians"
+    ],
+    "department": "Solid Waste Management",
+    "actionSteps": [
+      "Collect and segregate the plastic waste",
+      "Inform the ward health inspector about possible sale of banned items",
+      "Carry out an awareness visit to shops in the area",
+      "Re-inspect the market after 2 weeks"
+    ],
+    "source": { "title": "CPCB: Single-use plastic ban and Plastic Waste Management Rules", "url": "https://cpcb.nic.in/" }
+  },
+  {
+    "key": "plastic-vacant-plot-05",
+    "category": "plastic_waste",
+    "title": "Plastic waste collecting on a vacant plot",
+    "precautions": [
+      "Do not set the waste on fire",
+      "Remove any water-holding plastic containers to prevent mosquito breeding"
+    ],
+    "department": "Solid Waste Management",
+    "actionSteps": [
+      "Identify the plot owner through the ward office",
+      "Clear the plastic waste with the conservancy team",
+      "Issue a notice to the owner to fence and keep the plot clean",
+      "Add the spot to the weekly inspection route"
+    ],
+    "source": { "title": "Swachh Bharat Mission (Urban): guidelines for clean public spaces", "url": "https://sbmurban.org/" }
+  },
+  {
+    "key": "mixed-overflowing-bin-01",
+    "category": "mixed_waste",
+    "title": "Overflowing public garbage bin",
+    "precautions": [
+      "Do not add more waste to the full bin",
+      "Keep away from spilled waste that attracts stray animals",
+      "Wash hands after any contact"
+    ],
+    "department": "Solid Waste Management",
+    "actionSteps": [
+      "Send the collection vehicle to empty the bin today",
+      "Clean the spill area around the bin",
+      "Increase the collection frequency if the bin overflows often",
+      "Consider a larger bin or an extra bin at this point"
+    ],
+    "source": { "title": "MoEFCC: Solid Waste Management Rules, 2016", "url": "https://moef.gov.in/" }
+  },
+  {
+    "key": "mixed-illegal-dump-02",
+    "category": "mixed_waste",
+    "title": "Illegal dump of household waste by the road",
+    "precautions": [
+      "Do not burn the waste; open burning is prohibited",
+      "Keep children away; the pile may hide sharp objects",
+      "Watch for rats and stray dogs near the pile"
+    ],
+    "department": "Solid Waste Management",
+    "actionSteps": [
+      "Clear the dump and disinfect the spot",
+      "Check whether door-to-door collection is reaching the nearby streets",
+      "Put up a 'No dumping, fine applies' sign",
+      "Ask the ward office to monitor the spot for repeat dumping",
+      "Consider converting the spot into a planted or paved area"
+    ],
+    "source": { "title": "MoEFCC: Solid Waste Management Rules, 2016 (duties of waste generators)", "url": "https://moef.gov.in/" }
+  },
+  {
+    "key": "mixed-construction-debris-03",
+    "category": "mixed_waste",
+    "title": "Construction and demolition debris dumped in public",
+    "precautions": [
+      "Walk or drive carefully; debris may block part of the road",
+      "Avoid dust from the pile; cover nose and mouth if needed"
+    ],
+    "department": "Solid Waste Management",
+    "actionSteps": [
+      "Identify the nearby construction site responsible, if any",
+      "Direct the owner to remove the debris to an approved C&D processing site",
+      "If no owner is found, remove the debris with corporation vehicles",
+      "Record the case for penalty under the C&D waste rules"
+    ],
+    "source": { "title": "CPCB: Construction and Demolition Waste Management Rules, 2016", "url": "https://cpcb.nic.in/" }
+  },
+  {
+    "key": "mixed-market-food-waste-04",
+    "category": "mixed_waste",
+    "title": "Rotting food and market waste left on the street",
+    "precautions": [
+      "Avoid contact with rotting waste and its liquid",
+      "Keep food stalls away from the waste pile",
+      "Wash hands well after passing through the area"
+    ],
+    "department": "Public Health",
+    "actionSteps": [
+      "Clear the organic waste on priority because it rots quickly",
+      "Disinfect the spot and spray against flies",
+      "Send wet waste to a composting or biogas unit",
+      "Ask market traders to use separate wet-waste bins"
+    ],
+    "source": { "title": "Swachh Bharat Mission (Urban): source segregation of wet and dry waste", "url": "https://sbmurban.org/" }
+  },
+  {
+    "key": "mixed-medical-waste-05",
+    "category": "mixed_waste",
+    "title": "Mixed waste with possible medical items (syringes, masks, dressings)",
+    "precautions": [
+      "Do not touch the waste; needles can cause injury and infection",
+      "Keep children and waste pickers away",
+      "Report it as urgent if syringes or blood-stained items are visible"
+    ],
+    "department": "Public Health",
+    "actionSteps": [
+      "Send a trained team with protective gear to collect the items",
+      "Hand biomedical items to the authorised common treatment facility",
+      "Trace the source, such as a nearby clinic or pharmacy",
+      "Inform the pollution control board if a facility is responsible"
+    ],
+    "source": { "title": "CPCB: Bio-Medical Waste Management Rules, 2016", "url": "https://cpcb.nic.in/" }
+  },
+  {
+    "key": "water-burst-pipe-01",
+    "category": "water_leak",
+    "title": "Burst water main spraying or flooding a road",
+    "precautions": [
+      "Keep away from the burst point; the pressure can throw debris",
+      "Drive slowly; the road may be undermined under the water",
+      "Do not use the water for drinking; it may be contaminated"
+    ],
+    "department": "Water Supply (Metro Water)",
+    "actionSteps": [
+      "Isolate the section by closing the nearest valves",
+      "Barricade the area and divert traffic if needed",
+      "Repair or replace the damaged pipe section",
+      "Flush and test the line before restoring supply",
+      "Restore the road surface"
+    ],
+    "source": { "title": "Chennai Metro Water (CMWSSB): complaints and services", "url": "https://chennaimetrowater.tn.gov.in/" }
+  },
+  {
+    "key": "water-leaking-tap-02",
+    "category": "water_leak",
+    "title": "Leaking public tap or standpipe",
+    "precautions": [
+      "Do not leave containers under the leak; standing water breeds mosquitoes",
+      "Avoid slipping on the wet surface"
+    ],
+    "department": "Water Supply (Metro Water)",
+    "actionSteps": [
+      "Send a plumber to replace the washer or the tap",
+      "Check the connection and the base of the standpipe for leaks",
+      "Clear any standing water around the tap"
+    ],
+    "source": { "title": "WHO fact sheet: Drinking-water", "url": "https://www.who.int/news-room/fact-sheets/detail/drinking-water" }
+  },
+  {
+    "key": "water-underground-leak-03",
+    "category": "water_leak",
+    "title": "Water seeping up through the road surface",
+    "precautions": [
+      "Avoid the soft or sunken part of the road",
+      "Report quickly; hidden leaks can cause the road to cave in"
+    ],
+    "department": "Water Supply (Metro Water)",
+    "actionSteps": [
+      "Confirm it is drinking water (clear, no smell) and not sewage",
+      "Locate the leak with a leak-detection survey",
+      "Excavate and repair the pipe",
+      "Refill and resurface the road"
+    ],
+    "source": { "title": "CPHEEO: Manual on Water Supply and Treatment", "url": "https://cpheeo.gov.in/" }
+  },
+  {
+    "key": "water-waterlogged-street-04",
+    "category": "water_leak",
+    "title": "Waterlogged street with standing water",
+    "precautions": [
+      "Do not walk through deep water; open drains and manholes may be hidden",
+      "Stay away from electric poles and fallen wires in the water",
+      "Empty nearby containers to stop mosquito breeding"
+    ],
+    "department": "Storm Water Drains",
+    "actionSteps": [
+      "Find out whether the water is from a pipe leak or blocked drainage",
+      "Pump out the standing water",
+      "Clear the nearest drain inlets",
+      "Repair the pipe if a leak is the cause",
+      "Add the street to the pre-monsoon drain cleaning list"
+    ],
+    "source": { "title": "NDMA: Guidelines on management of urban flooding", "url": "https://ndma.gov.in/" }
+  },
+  {
+    "key": "water-tanker-overflow-05",
+    "category": "water_leak",
+    "title": "Overhead tank or valve chamber overflowing",
+    "precautions": [
+      "Keep away from the wet area around the chamber",
+      "Do not open the chamber cover yourself"
+    ],
+    "department": "Water Supply (Metro Water)",
+    "actionSteps": [
+      "Check the float valve or the valve chamber",
+      "Repair or replace the faulty valve",
+      "Adjust the supply schedule to stop overflow",
+      "Inspect again during the next supply cycle"
+    ],
+    "source": { "title": "Chennai Metro Water (CMWSSB): water supply services", "url": "https://chennaimetrowater.tn.gov.in/" }
+  },
+  {
+    "key": "smoke-garbage-burning-01",
+    "category": "smoke",
+    "title": "Garbage being burned in the open",
+    "precautions": [
+      "Move away from the smoke; it contains harmful particles and gases",
+      "People with asthma, children and older people should stay indoors with windows closed",
+      "Do not try to put out a large fire yourself"
+    ],
+    "department": "Solid Waste Management",
+    "actionSteps": [
+      "Put out the fire with water, or call the fire service if it is large",
+      "Clear the burnt and unburnt waste",
+      "Identify who set the fire and issue a penalty notice",
+      "Monitor the spot; open burning tends to repeat at the same place"
+    ],
+    "source": { "title": "WHO fact sheet: Ambient (outdoor) air quality and health", "url": "https://www.who.int/news-room/fact-sheets/detail/ambient-(outdoor)-air-quality-and-health" }
+  },
+  {
+    "key": "smoke-landfill-fire-02",
+    "category": "smoke",
+    "title": "Fire at a dump yard or landfill",
+    "precautions": [
+      "Stay well away and upwind of the fire",
+      "Keep windows closed and avoid outdoor exercise nearby",
+      "Call the fire service at once"
+    ],
+    "department": "Fire and Rescue Services",
+    "actionSteps": [
+      "Alert the fire service and the dump-yard operator",
+      "Contain the fire by covering the burning area with soil",
+      "Inform the pollution control board for air-quality monitoring",
+      "Investigate the cause and improve fire watch at the site"
+    ],
+    "source": { "title": "CPCB: guidelines on prevention of landfill fires", "url": "https://cpcb.nic.in/" }
+  },
+  {
+    "key": "smoke-industrial-chimney-03",
+    "category": "smoke",
+    "title": "Thick smoke from a chimney or factory",
+    "precautions": [
+      "Limit time outdoors near the source",
+      "Use a well-fitting mask if you must go out",
+      "Note the time and colour of the smoke for the report"
+    ],
+    "department": "Pollution Control Board",
+    "actionSteps": [
+      "Forward the report to the state pollution control board",
+      "Request an inspection of the unit's emission controls",
+      "Check the unit's consent to operate",
+      "Share the board's findings with the reporter's ward"
+    ],
+    "source": { "title": "Tamil Nadu Pollution Control Board: air quality and complaints", "url": "https://tnpcb.gov.in/" }
+  },
+  {
+    "key": "smoke-leaf-burning-04",
+    "category": "smoke",
+    "title": "Dry leaves or garden waste being burned",
+    "precautions": [
+      "Keep a safe distance from the fire",
+      "Close windows if smoke enters homes"
+    ],
+    "department": "Solid Waste Management",
+    "actionSteps": [
+      "Put out the fire",
+      "Explain the ban on open burning to those responsible",
+      "Arrange green-waste collection or composting for the street",
+      "Re-check the spot during the dry season"
+    ],
+    "source": { "title": "MoEFCC: Solid Waste Management Rules, 2016 (no open burning)", "url": "https://moef.gov.in/" }
+  },
+  {
+    "key": "smoke-vehicle-tyre-05",
+    "category": "smoke",
+    "title": "Tyres, cables or plastics being burned (black smoke)",
+    "precautions": [
+      "Move away immediately; black smoke from tyres and plastics is highly toxic",
+      "Do not breathe the smoke even for a short time",
+      "Call the fire service if the fire is spreading"
+    ],
+    "department": "Pollution Control Board",
+    "actionSteps": [
+      "Ask the fire service to put out the fire",
+      "Seize remaining material from the burning spot",
+      "Report the activity to the police and the pollution control board",
+      "Clean up the burnt residue as hazardous waste"
+    ],
+    "source": { "title": "WHO fact sheet: Ambient (outdoor) air quality and health", "url": "https://www.who.int/news-room/fact-sheets/detail/ambient-(outdoor)-air-quality-and-health" }
+  },
+  {
+    "key": "sewage-overflow-01",
+    "category": "sewage",
+    "title": "Sewage overflowing from a manhole onto the road",
+    "precautions": [
+      "Do not walk through sewage water",
+      "Keep children away; sewage spreads diarrhoea, cholera and typhoid",
+      "Wash hands and feet with soap after accidental contact"
+    ],
+    "department": "Sewerage (Metro Water)",
+    "actionSteps": [
+      "Send a jetting or suction machine to clear the blockage",
+      "Never send workers into the manhole without safety gear; use machines",
+      "Disinfect the road surface after the overflow stops",
+      "Check the sewer line for repeated blockages and plan repairs"
+    ],
+    "source": { "title": "WHO fact sheet: Sanitation", "url": "https://www.who.int/news-room/fact-sheets/detail/sanitation" }
+  },
+  {
+    "key": "sewage-open-drain-02",
+    "category": "sewage",
+    "title": "Open drain full of dark, foul-smelling waste water",
+    "precautions": [
+      "Avoid contact with the water",
+      "Cover water storage containers at home",
+      "Watch for fever or diarrhoea in the household and see a doctor early"
+    ],
+    "department": "Sewerage (Metro Water)",
+    "actionSteps": [
+      "Inspect the drain for illegal sewage connections",
+      "Clear the silt and waste from the drain",
+      "Disconnect illegal sewage outlets and notify the owners",
+      "Spray against mosquitoes along the drain"
+    ],
+    "source": { "title": "CPHEEO: Manual on Sewerage and Sewage Treatment Systems", "url": "https://cpheeo.gov.in/" }
+  },
+  {
+    "key": "sewage-into-water-body-03",
+    "category": "sewage",
+    "title": "Sewage flowing into a lake, river or canal",
+    "precautions": [
+      "Do not bathe in, fish in, or drink from the water",
+      "Keep cattle away from the water"
+    ],
+    "department": "Pollution Control Board",
+    "actionSteps": [
+      "Trace the outfall and the source of the sewage",
+      "Notify the sewerage department to divert the flow to a sewer line",
+      "Ask the pollution control board to test the water quality",
+      "Put up warning signs at the water body"
+    ],
+    "source": { "title": "Tamil Nadu Pollution Control Board: water quality", "url": "https://tnpcb.gov.in/" }
+  },
+  {
+    "key": "sewage-broken-manhole-04",
+    "category": "sewage",
+    "title": "Open or broken manhole cover",
+    "precautions": [
+      "Do not step near the opening; it is a fall hazard",
+      "Mark the spot with a visible object until it is fixed",
+      "Drive and walk carefully at night"
+    ],
+    "department": "Sewerage (Metro Water)",
+    "actionSteps": [
+      "Barricade the manhole immediately",
+      "Replace the cover with a standard heavy-duty cover",
+      "Check nearby manholes on the same line"
+    ],
+    "source": { "title": "Chennai Metro Water (CMWSSB): sewerage services", "url": "https://chennaimetrowater.tn.gov.in/" }
+  },
+  {
+    "key": "sewage-septic-overflow-05",
+    "category": "sewage",
+    "title": "Septic tank overflowing into the street",
+    "precautions": [
+      "Keep away from the overflow and its fumes",
+      "Never enter a septic tank; the gases can kill within minutes",
+      "Do not let children play near the overflow"
+    ],
+    "department": "Public Health",
+    "actionSteps": [
+      "Ask the owner to arrange desludging by a licensed operator",
+      "Use mechanised desludging only; manual entry is prohibited",
+      "Disinfect the affected street",
+      "Check whether the building can be connected to the sewer line"
+    ],
+    "source": { "title": "CPHEEO: Advisory on on-site sanitation and septage management", "url": "https://cpheeo.gov.in/" }
+  },
+  {
+    "key": "tree-across-road-01",
+    "category": "fallen_tree",
+    "title": "Fallen tree blocking a road",
+    "precautions": [
+      "Do not drive around the tree on the wrong side of the road",
+      "Keep away from branches touching electric wires",
+      "Warn other road users with hazard lights or a visible marker"
+    ],
+    "department": "Parks and Tree Maintenance",
+    "actionSteps": [
+      "Send a tree-cutting team with a chainsaw and a lorry",
+      "Ask the traffic police to divert vehicles during the clearance",
+      "Clear the trunk and branches and sweep the road",
+      "Inspect nearby trees for the same risk"
+    ],
+    "source": { "title": "NDMA: guidelines on management of cyclones (fallen trees and road clearance)", "url": "https://ndma.gov.in/" }
+  },
+  {
+    "key": "tree-on-power-line-02",
+    "category": "fallen_tree",
+    "title": "Tree or branch fallen on electric lines",
+    "precautions": [
+      "Stay at least 10 metres away; the lines may still be live",
+      "Do not touch the tree, the wires, or anything in contact with them",
+      "Keep everyone away until the power is cut"
+    ],
+    "department": "Electricity Board",
+    "actionSteps": [
+      "Inform the electricity board to switch off the line",
+      "Clear the tree only after the line is confirmed dead",
+      "Repair the damaged line and restore power",
+      "Plan pruning of trees near other lines on the street"
+    ],
+    "source": { "title": "NDMA: guidelines on management of cyclones (electrical safety)", "url": "https://ndma.gov.in/" }
+  },
+  {
+    "key": "tree-on-vehicle-03",
+    "category": "fallen_tree",
+    "title": "Tree fallen on a vehicle, wall or house",
+    "precautions": [
+      "Check whether anyone is trapped and call emergency services if so",
+      "Do not climb on the tree; it may shift",
+      "Keep away from damaged walls that may collapse"
+    ],
+    "department": "Fire and Rescue Services",
+    "actionSteps": [
+      "Send the fire and rescue team if people are trapped",
+      "Lift the tree carefully with equipment, then cut it",
+      "Check the building for structural damage",
+      "Record the damage for compensation claims"
+    ],
+    "source": { "title": "NDMA: guidelines on management of cyclones", "url": "https://ndma.gov.in/" }
+  },
+  {
+    "key": "tree-broken-branch-04",
+    "category": "fallen_tree",
+    "title": "Large broken branch hanging or lying on a footpath",
+    "precautions": [
+      "Do not stand under the hanging branch",
+      "Walk around the branch, not under the tree"
+    ],
+    "department": "Parks and Tree Maintenance",
+    "actionSteps": [
+      "Remove the hanging branch safely with a ladder or a sky lift",
+      "Clear the footpath",
+      "Prune other weak branches on the same tree"
+    ],
+    "source": { "title": "Tamil Nadu Forest Department: urban tree care", "url": "https://www.forests.tn.gov.in/" }
+  },
+  {
+    "key": "tree-leaning-risk-05",
+    "category": "fallen_tree",
+    "title": "Uprooted or dangerously leaning tree",
+    "precautions": [
+      "Do not park vehicles under the leaning tree",
+      "Keep away during strong wind or rain"
+    ],
+    "department": "Parks and Tree Maintenance",
+    "actionSteps": [
+      "Inspect the tree's roots and trunk",
+      "Prune or support the tree, or remove it if it cannot be saved",
+      "Plant a replacement sapling nearby if the tree is removed",
+      "Add the tree to the pre-monsoon inspection list"
+    ],
+    "source": { "title": "Greater Chennai Corporation: parks and tree maintenance", "url": "https://chennaicorporation.gov.in/" }
+  },
+  {
+    "key": "uncertain-verify-01",
+    "category": "uncertain",
+    "title": "Unclear report: verify the issue before acting",
+    "precautions": [
+      "Do not approach the spot if it looks unsafe",
+      "Keep the area clear until the issue is confirmed"
+    ],
+    "department": "Ward Office",
+    "actionSteps": [
+      "Look at the photo and the description together",
+      "Correct the category if the issue is clear",
+      "Ask the ward's field staff to visit the spot if it is not",
+      "Reject the report with a note if no environmental issue is found"
+    ],
+    "source": { "title": "Greater Chennai Corporation: grievance redressal", "url": "https://chennaicorporation.gov.in/" }
+  },
+  {
+    "key": "uncertain-stagnant-water-02",
+    "category": "uncertain",
+    "title": "Stagnant water or mosquito breeding site",
+    "precautions": [
+      "Empty and cover containers that hold water",
+      "Use mosquito nets and repellents",
+      "See a doctor early for fever with body pain"
+    ],
+    "department": "Public Health",
+    "actionSteps": [
+      "Send the anti-mosquito team to treat the water",
+      "Remove water-holding waste such as tyres and containers",
+      "Drain the water if possible",
+      "Survey nearby houses for breeding sites"
+    ],
+    "source": { "title": "WHO fact sheet: Dengue and severe dengue", "url": "https://www.who.int/news-room/fact-sheets/detail/dengue-and-severe-dengue" }
+  },
+  {
+    "key": "uncertain-dead-animal-03",
+    "category": "uncertain",
+    "title": "Dead animal on the road",
+    "precautions": [
+      "Do not touch the carcass",
+      "Keep children and pets away"
+    ],
+    "department": "Public Health",
+    "actionSteps": [
+      "Send the sanitation team to remove the carcass",
+      "Disinfect the spot",
+      "Dispose of the carcass at the approved site"
+    ],
+    "source": { "title": "WHO fact sheet: Sanitation", "url": "https://www.who.int/news-room/fact-sheets/detail/sanitation" }
+  },
+  {
+    "key": "uncertain-dust-pollution-04",
+    "category": "uncertain",
+    "title": "Heavy dust from roadwork or bare ground",
+    "precautions": [
+      "Wear a mask in the dusty area",
+      "Keep windows closed during peak dust hours"
+    ],
+    "department": "Pollution Control Board",
+    "actionSteps": [
+      "Ask the contractor to sprinkle water and cover material heaps",
+      "Check that construction sites use dust screens",
+      "Schedule road sweeping for the stretch"
+    ],
+    "source": { "title": "CPCB: dust mitigation guidelines for construction", "url": "https://cpcb.nic.in/" }
+  },
+  {
+    "key": "uncertain-no-issue-05",
+    "category": "uncertain",
+    "title": "Photo shows no clear environmental issue",
+    "precautions": [
+      "No immediate precautions; the report needs a human check",
+      "Ask the reporter for a clearer photo if needed"
+    ],
+    "department": "Ward Office",
+    "actionSteps": [
+      "Read the description for details the photo does not show",
+      "Contact the reporter through the platform for a clearer photo",
+      "Reject the report with a short note if it is not an environmental issue"
+    ],
+    "source": { "title": "Greater Chennai Corporation: grievance redressal", "url": "https://chennaicorporation.gov.in/" }
+  }
+]

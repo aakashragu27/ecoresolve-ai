@@ -17,8 +17,10 @@ import { fetchMyIncidents } from '../api/incidents.js';
 import { readError } from '../api/client.js';
 import { CATEGORY_LABELS, formatDate } from '../constants/labels.js';
 
-function categoryText(ai) {
-  if (ai?.status === 'done' && ai.category) return CATEGORY_LABELS[ai.category] || ai.category;
+function categoryText(inc) {
+  const ai = inc.ai;
+  const cat = inc.reviewerCategory || ai?.category;
+  if (ai?.status === 'done' && cat) return CATEGORY_LABELS[cat] || cat;
   if (ai?.status === 'failed') return 'AI analysis pending';
   return 'AI is analysing…';
 }
@@ -83,7 +85,7 @@ export default function MyReports() {
                   <PriorityBadge priority={inc.ai?.priority} />
                 </Stack>
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                  {categoryText(inc.ai)}
+                  {categoryText(inc)}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" noWrap>
                   {inc.description}

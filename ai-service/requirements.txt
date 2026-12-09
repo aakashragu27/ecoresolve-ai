@@ -16,6 +16,15 @@ torch==2.9.1+cpu
 transformers==4.57.6
 pillow==13.0.0
 
+# Agent 5 · Recommendation: vector store on the Linux host. Not installed on
+# Windows: Smart App Control blocks its gRPC DLL (issues log #7), and the agent
+# then uses an in-memory store with the same results. Text embeddings (agents 3
+# and 5) use all-MiniLM-L6-v2 through transformers above, so no extra package.
+chromadb==1.5.9 ; sys_platform != "win32"
+
+# Agent 6 · Report: PDF, pure Python
+fpdf2==2.9.0
+
 # Tests
 pytest==9.2.0
 httpx2==2.17.0  # silences the Starlette TestClient deprecation warning (issues-log #4)

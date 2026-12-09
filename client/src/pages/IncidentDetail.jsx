@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
 import {
   Accordion,
@@ -18,17 +18,18 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import DownloadIcon from '@mui/icons-material/Download';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import StatusChip from '../components/StatusChip.jsx';
 import PriorityBadge from '../components/PriorityBadge.jsx';
 import { IncidentMap } from '../components/MapPicker.jsx';
-import { fetchIncident } from '../api/incidents.js';
+import { downloadReport, fetchIncident } from '../api/incidents.js';
 import { readError } from '../api/client.js';
 import { isReviewer, useAuth } from '../context/useAuth.js';
 import {
   AFFECTED_AREA_OPTIONS,
   CATEGORY_LABELS,
-  REVIEW_THRESHOLD,
+  DEPARTMENTS,
   SENSITIVE_LOCATION_OPTIONS,
   formatDate,
   shortId,
@@ -37,9 +38,17 @@ import {
 const POLL_MS = 5_000; // "The incident page polls every 5 seconds"
 const MAX_POLLS = 24; // stop after 2 minutes; a refresh starts again
 
-const labelFor = (options, value) => options.find((o) => o.value === value)?.label || value;
+const FACTOR_LABELS = {
+  issueSeverity: 'Issue severity',
+  sensitiveLocation: 'Sensitive location',
+  affectedArea: 'Affected area',
+  recurrence: 'Nearby reports (30 days)',
+};
 
-function AiAnalysis({ ai }) {
+const labelFor = (options, value) => options.find((o) => o.value === value)?.label || value;
+const catLabel = (c) => CATEGORY_LABELS[c] || c;
+
+function AiAnalysis({ ai, reviewerCategory, reviewer }) {
   if (!ai || ai.status === 'pending') {
     return (
       <Stack spacing={1}>
@@ -52,21 +61,29 @@ function AiAnalysis({ ai }) {
   if (ai.status === 'failed') {
     return (
       <Alert severity="warning">
-        AI analysis could not run yet. Your report is saved and a reviewer can re-run the analysis.
+        AI analysis could not run yet. The report is saved
+        {reviewer ? '. Use "Re-run AI" below once the AI service is awake.' : ' and a reviewer can re-run the analysis.'}
+        {reviewer && ai.error && <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>Reason: {ai.error}</Typography>}
       </Alert>
     );
   }
 
-  const needsReview = ai.confidence < REVIEW_THRESHOLD;
+  const needsReview = ai.needsReview && !reviewerCategory;
   const dup = ai.duplicate;
   return (
     <Stack spacing={1.5}>
       <Box>
         <Typography variant="body2" color="text.secondary">Category</Typography>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <Typography sx={{ fontWeight: 600 }}>{CATEGORY_LABELS[ai.category] || ai.category}</Typography>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+          <Typography sx={{ fontWeight: 600 }}>{catLabel(reviewerCategory || ai.category)}</Typography>
           {needsReview && <Chip size="small" label="Needs review" sx={{ bgcolor: '#FFF8E1', color: '#8D5A00' }} />}
+          {reviewerCategory && reviewerCategory !== ai.category && (
+            <Chip size="small" variant="outlined" label={`Corrected by reviewer (AI said ${catLabel(ai.category)})`} />
+          )}
         </Stack>
+        {ai.category === 'uncertain' && ai.bestGuess && !reviewerCategory && (
+          <Typography variant="body2" color="text.secondary">AI&apos;s best guess: {catLabel(ai.bestGuess)}</Typography>
+        )}
       </Box>
       <Box>
         <Typography variant="body2" color="text.secondary">Confidence</Typography>
@@ -74,11 +91,11 @@ function AiAnalysis({ ai }) {
           <LinearProgress
             variant="determinate"
             value={Math.round((ai.confidence || 0) * 100)}
-            color={needsReview ? 'warning' : 'primary'}
+            color={ai.needsReview ? 'warning' : 'primary'}
             sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
             aria-label="AI confidence"
           />
-          <Typography variant="body2">{Number(ai.confidence).toFixed(2)}</Typography>
+          <Typography variant="body2">{Number(ai.confidence || 0).toFixed(2)}</Typography>
         </Stack>
       </Box>
       {dup && (
@@ -88,6 +105,12 @@ function AiAnalysis({ ai }) {
             {dup.isDuplicate ? 'Likely duplicate of an earlier report' : 'No'}
             {dup.distanceM != null && ` (nearest ${Math.round(dup.distanceM)} m)`}
           </Typography>
+          {dup.isDuplicate && reviewer && dup.matchId && (
+            <Link component={RouterLink} to={`/admin/incidents/${dup.matchId}`} variant="body2">
+              Open the original #{shortId(dup.matchId)}
+            </Link>
+          )}
+          {reviewer && dup.reason && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{dup.reason}</Typography>}
         </Box>
       )}
       {ai.priority?.factors?.length > 0 && (
@@ -97,13 +120,17 @@ function AiAnalysis({ ai }) {
           </AccordionSummary>
           <AccordionDetails>
             {ai.priority.factors.map((f) => (
-              <Stack key={f.name} direction="row" sx={{ justifyContent: 'space-between' }}>
-                <Typography variant="body2">{f.name}</Typography>
+              <Stack key={f.name} direction="row" sx={{ justifyContent: 'space-between', gap: 2 }}>
+                <Typography variant="body2">{FACTOR_LABELS[f.name] || f.name}</Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {f.value} × {f.weight} = {Number(f.contribution).toFixed(2)}
+                  {Number(f.value).toFixed(2)} × {f.weight} = {Number(f.contribution).toFixed(2)}
                 </Typography>
               </Stack>
             ))}
+            <Stack direction="row" sx={{ justifyContent: 'space-between', mt: 1, borderTop: 1, borderColor: 'divider', pt: 0.5 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>Score</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>{Number(ai.priority.score).toFixed(2)}</Typography>
+            </Stack>
           </AccordionDetails>
         </Accordion>
       )}
@@ -111,7 +138,7 @@ function AiAnalysis({ ai }) {
   );
 }
 
-function Recommendation({ rec }) {
+function Recommendation({ rec, reviewer }) {
   if (!rec?.department) return null;
   return (
     <Card>
@@ -140,6 +167,11 @@ function Recommendation({ rec }) {
             Source: <Link href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</Link>
           </Typography>
         ))}
+        {reviewer && rec.entryKey && (
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+            Knowledge entry {rec.entryKey} · match {Number(rec.matchScore).toFixed(2)} · {rec.retrieval}
+          </Typography>
+        )}
       </CardContent>
     </Card>
   );
@@ -172,7 +204,8 @@ function StatusHistory({ history, showNames }) {
 }
 
 // FR-07: photo, AI results, recommendation and status history.
-// Also used by Review Incident, which passes a reviewer panel.
+// Also used by Review Incident, which passes reviewerPanel: a function that gets
+// { incident, statusHistory, reload } and returns the action panel.
 export default function IncidentDetail({ backTo: backToProp, reviewerPanel = null }) {
   const { id } = useParams();
   const { state } = useLocation();
@@ -181,6 +214,10 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
   const backTo = backToProp || (reviewer ? '/admin' : '/my-reports');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [version, setVersion] = useState(0); // bump to load again (and restart polling)
+  const [pdfState, setPdfState] = useState({ busy: false, error: '' });
+
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -192,6 +229,7 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
         const result = await fetchIncident(id);
         if (cancelled) return;
         setData(result);
+        setError('');
         // Keep polling while the AI pipeline is still running
         if (result.incident.ai?.status === 'pending' && polls < MAX_POLLS) {
           polls += 1;
@@ -207,9 +245,23 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [id]);
+  }, [id, version]);
 
-  if (error) {
+  async function handlePdf() {
+    setPdfState({ busy: true, error: '' });
+    try {
+      await downloadReport(id);
+      setPdfState({ busy: false, error: '' });
+    } catch (err) {
+      // A blob response hides the JSON error; show a plain message instead
+      const message = err?.response?.status === 502
+        ? 'The report service is waking up. Try again in a minute.'
+        : readError(err).message;
+      setPdfState({ busy: false, error: message });
+    }
+  }
+
+  if (error && !data) {
     return (
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         <Alert severity="error">{error}</Alert>
@@ -246,7 +298,12 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
         </Typography>
         <StatusChip status={incident.status} size="medium" />
         <PriorityBadge priority={incident.ai?.priority} size="medium" />
+        <Box sx={{ flexGrow: 1 }} />
+        <Button variant="outlined" startIcon={<DownloadIcon />} onClick={handlePdf} disabled={pdfState.busy}>
+          {pdfState.busy ? 'Preparing PDF…' : 'PDF'}
+        </Button>
       </Stack>
+      {pdfState.error && <Alert severity="warning" sx={{ mb: 2 }}>{pdfState.error}</Alert>}
 
       <Grid container spacing={3}>
         {/* Left column: photo, description, map */}
@@ -272,6 +329,9 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
               {incident.sensitiveLocations?.map((s) => (
                 <Chip key={s} size="small" variant="outlined" label={`Near: ${labelFor(SENSITIVE_LOCATION_OPTIONS, s)}`} />
               ))}
+              {incident.assignedDepartment && (
+                <Chip size="small" variant="outlined" label={`Assigned: ${incident.assignedDepartment}`} />
+              )}
             </Stack>
             {incident.address && (
               <Typography variant="body2">Landmark: {incident.address}</Typography>
@@ -290,10 +350,10 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
             <Card>
               <CardContent>
                 <Typography variant="h3" component="h2" gutterBottom>AI analysis</Typography>
-                <AiAnalysis ai={incident.ai} />
+                <AiAnalysis ai={incident.ai} reviewerCategory={incident.reviewerCategory} reviewer={reviewer} />
               </CardContent>
             </Card>
-            <Recommendation rec={incident.ai?.recommendation} />
+            <Recommendation rec={incident.ai?.recommendation} reviewer={reviewer} />
           </Stack>
         </Grid>
       </Grid>
@@ -305,7 +365,7 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
         </CardContent>
       </Card>
 
-      {reviewerPanel}
+      {typeof reviewerPanel === 'function' ? reviewerPanel({ incident, statusHistory, reload, departments: DEPARTMENTS }) : reviewerPanel}
     </>
   );
 }
