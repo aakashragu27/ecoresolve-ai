@@ -71,6 +71,30 @@ def category_text(incident: dict) -> str:
     return text
 
 
+# The AI analysis row is called "Duplicate check", not "Duplicate": "Duplicate" is
+# also one of the 7 statuses (Summary and Status history), and a bold "Duplicate"
+# label read as if the report's status were Duplicate (M5 check 3/4 finding).
+DUPLICATE_LABEL = "Duplicate check"
+
+
+def duplicate_text(incident: dict) -> str:
+    """Agent 3's verdict in words, matching the incident page."""
+    dup = (incident.get("ai") or {}).get("duplicate") or {}
+    reason = dup.get("reason")
+    if not dup.get("isDuplicate"):
+        return f"Not a duplicate - {reason}" if reason else "Not a duplicate - no similar report nearby"
+    text = "Likely duplicate"
+    if dup.get("matchId"):
+        text += f" of report #{short_id(dup['matchId'])}"
+    if dup.get("distanceM") is not None:
+        text += f" ({round(dup['distanceM'])} m away)"
+    if reason:
+        text += f". {reason}"
+    if incident.get("status") == "duplicate":
+        text += ". Confirmed by a reviewer"
+    return text
+
+
 # ---------- PDF ----------
 class IncidentPDF(FPDF):
     def footer(self):
@@ -270,11 +294,7 @@ def build_pdf(incident: dict, status_history: list[dict], include_photo: bool = 
     elif ai.get("status") != "done":
         pdf.para("The AI analysis has not finished for this incident yet.")
     else:
-        dup = ai.get("duplicate") or {}
-        if dup.get("isDuplicate"):
-            pdf.row("Duplicate", f"Likely duplicate of #{short_id(dup.get('matchId'))} ({dup.get('distanceM')} m away)")
-        else:
-            pdf.row("Duplicate", "No similar report nearby")
+        pdf.row(DUPLICATE_LABEL, duplicate_text(incident))
         if prio.get("factors"):
             pdf.ln(1)
             pdf.set_font("Helvetica", "", 9)
