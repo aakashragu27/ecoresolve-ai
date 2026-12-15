@@ -46,6 +46,33 @@ def test_pdf_survives_a_photo_that_cannot_be_downloaded():
     assert report.build_pdf(broken, HISTORY).startswith(b"%PDF")
 
 
+def test_duplicate_row_is_labelled_so_it_cannot_be_read_as_the_status():
+    assert report.DUPLICATE_LABEL == "Duplicate check"
+    assert report.DUPLICATE_LABEL not in report.STATUS_LABELS.values()
+
+
+def test_duplicate_text_for_an_original_report():
+    original = {"ai": {"duplicate": {"isDuplicate": False, "matchId": None, "distanceM": None,
+                                     "reason": "No earlier report within 100 m and 72 h"}}}
+    assert report.duplicate_text(original) == "Not a duplicate - No earlier report within 100 m and 72 h"
+    assert report.duplicate_text({"ai": {}}) == "Not a duplicate - no similar report nearby"
+
+
+def test_duplicate_text_for_a_likely_duplicate():
+    # The live M5 pair: #C71C0E is the same photo as #C71C0B
+    dup = {"status": "submitted", "ai": {"duplicate": {
+        "isDuplicate": True, "matchId": "6b201762e1090230a8c71c0b", "distanceM": 0,
+        "reason": "Same photo as a report 0 m away, 0 h earlier"}}}
+    assert report.duplicate_text(dup) == ("Likely duplicate of report #C71C0B (0 m away). "
+                                          "Same photo as a report 0 m away, 0 h earlier")
+    assert report.duplicate_text({**dup, "status": "duplicate"}).endswith(". Confirmed by a reviewer")
+
+
+def test_duplicate_text_without_match_id_or_distance_never_prints_none():
+    text = report.duplicate_text({"ai": {"duplicate": {"isDuplicate": True}}})
+    assert text == "Likely duplicate" and "None" not in text
+
+
 def test_latin1_replaces_dashes_quotes_and_unknown_characters():
     assert report.latin1("a – b “c” • d") == 'a - b "c" - d'
     assert report.latin1("₹50 தமிழ்") .startswith("?50")

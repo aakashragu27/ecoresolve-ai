@@ -327,7 +327,7 @@ Open `/api/health/ai` first and wait for `ok`. Do 1–6 on your **phone**.
 |---|---|---|
 | 1 | Register a new citizen, then report an issue with a real photo, a phone number in the description, and the "School" box ticked | "Report received"; the page shows "AI is analysing…" |
 | 2 | Wait ≤ 30 s on the incident page | Category, confidence, priority badge + "Why High?" factors, recommendation **with a source link**; the phone number shows as `[PHONE]` |
-| 3 | Report the **same photo** again from the same spot | Duplicate: "Likely duplicate" (nearest about 0 m) |
+| 3 | Report the **same photo** again from the same spot | Duplicate: "Likely duplicate" (nearest about 0 m) | This is failing to be fixed
 | 4 | Tap **PDF** | PDF downloads with photo, factors, recommendation and history |
 | 5 | My Reports | Both reports, newest first, with category and status |
 | 6 | Log in as `reviewer1@ecoresolve.demo` | Lands on the queue; the phone layout shows cards |
