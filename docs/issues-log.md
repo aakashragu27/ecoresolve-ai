@@ -100,6 +100,13 @@ Newest entries go at the bottom. This feeds report chapter 5 (Implementation) an
 - **Fix:** Node wakes the AI service (`/health`, 240 s budget) before `/analyze` and `/report/pdf`, retries cold-start errors (3 tries), and a sweeper re-runs failed or stuck analyses every 5 min. Cloud Run timeout raised to 300 s; the image runs Hugging Face in offline mode. Separate Take photo / Upload from device buttons, with large photos resized in the browser. Place names from OpenStreetMap Nominatim are stored on the incident and shown on the page and in the PDF. The PDF always has a Recommended action section, each part citing its source, retrieved on demand when the stored analysis has none.
 - **Lesson:** "works when warm" isn't the same as "works on first use". Test after the service has been idle for 15 min, not right after a deploy.
 
+## 13. M5 check 3: the PDF's "Duplicate" row reads like the report's status
+
+- **Symptom (14 Dec):** after reporting the same photo twice (#C71C0B, then #C71C0E), the web page showed "Likely duplicate" for #C71C0E, but both downloaded PDFs showed a bold **Duplicate** row in the AI analysis section, which looked like the report's status was Duplicate.
+- **Cause:** not wrong data. Both PDFs (`incident-C71C0B.pdf` and `incident-C71C0B (1).pdf`) were for the original report #C71C0B, which Atlas stores as `isDuplicate: false`; their score 0.735 and recurrence 0.40 match only #C71C0B (#C71C0E has 0.775 and 0.60). The PDF correctly said "No similar report nearby". The confusion came from the label: "Duplicate" is also one of the 7 statuses, which the same PDF shows under Summary → Status and in the status history.
+- **Fix:** Report agent (`report.py`): the row is now **Duplicate check**, and its value is a full sentence from agent 3: "Not a duplicate - No earlier report within 100 m and 72 h", or "Likely duplicate of report #C71C0B (0 m away). Same photo as a report 0 m away, 0 h earlier", plus "Confirmed by a reviewer" once the status is Duplicate. A missing match id or distance no longer prints "None". 4 new pytest cases; 122 passed.
+- **Lesson:** a label that repeats a status name reads as that status. Check which incident a downloaded file belongs to (its filename carries the short id) before comparing it with a page.
+
 ---
 
 ## Template for new entries
