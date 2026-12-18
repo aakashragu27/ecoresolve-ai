@@ -107,6 +107,27 @@ Newest entries go at the bottom. This feeds report chapter 5 (Implementation) an
 - **Fix:** Report agent (`report.py`): the row is now **Duplicate check**, and its value is a full sentence from agent 3: "Not a duplicate - No earlier report within 100 m and 72 h", or "Likely duplicate of report #C71C0B (0 m away). Same photo as a report 0 m away, 0 h earlier", plus "Confirmed by a reviewer" once the status is Duplicate. A missing match id or distance no longer prints "None". 4 new pytest cases; 122 passed.
 - **Lesson:** a label that repeats a status name reads as that status. Check which incident a downloaded file belongs to (its filename carries the short id) before comparing it with a page.
 
+## 14. M5 check 7: the incident page's Back button dropped the queue filters
+
+- **Symptom (found while preparing M5 check 7, 15 Dec; fixed 18 Dec):** with *Needs review + Priority High + a category* set on the reviewer queue, opening an incident and pressing the browser's Back returns to the filtered list, but the **← Back** button on the incident page opens the unfiltered queue.
+- **Cause:** the filters live in the URL (`/admin?needsReview=true&band=High…`), so browser history keeps them. The page's Back button, however, was a fixed link to `/admin` (`ReviewIncident` passes `backTo="/admin"`).
+- **Fix:** the queue passes its query string as router state (`queueSearch`) on every row, card and category link. `IncidentDetail` uses it for the Back button (`/admin?<filters>`) and passes it on through "Open the original #…", so the filters survive that hop too. If the page is opened any other way (hotspot map, a pasted link), Back still goes to `/admin`.
+- **Lesson:** "Back keeps the filters" has two meanings: the browser's Back and the page's own Back. Test both.
+
+## 15. M5 check 10: "based on" the corrected category was not visible on the page
+
+- **Symptom (found while preparing M5 check 10, 15 Dec; fixed 18 Dec):** after *Correct the AI category* and *Re-run AI*, the check expects priority and recommendation to say they are "based on" the new category. The page shows no such text, so it could only be confirmed indirectly (the severity value in the factor table, the department, the knowledge entry key) or in the PDF and the API JSON.
+- **Cause:** agents 4 and 5 already return `basedOnCategory`, and Node stores it (`ai.priority.basedOnCategory`, `ai.recommendation.basedOnCategory`), but the React page never displayed it. Only the PDF printed it.
+- **Fix:** `IncidentDetail.jsx` shows a caption under the "Why High?" factor table and in the Recommended action card: "Based on the reviewer's category: Sewage" or "Based on the AI's category: Plastic". If a reviewer has corrected the category but not yet re-run the AI (D9), reviewers see the caption in amber with "Re-run AI to use the reviewer's category (…)".
+- **Lesson:** a value that exists only in the API isn't evidence a viewer can see. Make every claim in a manual check visible on the page that the check uses.
+
+## 16. M5 check 11: hotspot map centred off Chennai
+
+- **Symptom (found while preparing M5 check 11, 15 Dec; fixed 18 Dec):** the analytics hotspot map can open off the Chennai clusters (Kodungaiyur, Perungudi, T. Nagar), pushing the dots towards the edge of the view.
+- **Cause:** the map centred on the **mean** of all points. The live test reports from checks 1–3 were made about 450 km away (11.00, 77.11) and pulled the mean towards them.
+- **Fix:** `Analytics.jsx` centres on the **median** latitude and longitude, which a few outliers don't move. Zoom stays 11.
+- **Lesson:** use a robust statistic (median) for a view's centre when real data can include stray points.
+
 ---
 
 ## Template for new entries
