@@ -52,7 +52,22 @@ const FACTOR_LABELS = {
 const labelFor = (options, value) => options.find((o) => o.value === value)?.label || value;
 const catLabel = (c) => CATEGORY_LABELS[c] || c;
 
-function AiAnalysis({ ai, reviewerCategory, reviewer, slow }) {
+// Which category priority and recommendation were computed from (agents 4 and 5
+// return basedOnCategory). A reviewer's correction takes effect after Re-run AI (D9),
+// so until then the caption says the result still uses the AI's category.
+function BasedOn({ category, reviewerCategory, reviewer }) {
+  if (!category) return null;
+  const stale = Boolean(reviewerCategory) && category !== reviewerCategory;
+  const source = reviewerCategory && !stale ? "the reviewer's" : "the AI's";
+  return (
+    <Typography variant="caption" color={stale && reviewer ? 'warning.dark' : 'text.secondary'} sx={{ display: 'block', mt: 1 }}>
+      Based on {source} category: {catLabel(category)}
+      {stale && reviewer && `. Re-run AI to use the reviewer's category (${catLabel(reviewerCategory)})`}
+    </Typography>
+  );
+}
+
+function AiAnalysis({ ai, reviewerCategory, reviewer, slow, linkState }) {
   if (!ai || ai.status === 'pending') {
     return (
       <Stack spacing={1}>
@@ -115,7 +130,7 @@ function AiAnalysis({ ai, reviewerCategory, reviewer, slow }) {
             {dup.distanceM != null && ` (nearest ${Math.round(dup.distanceM)} m)`}
           </Typography>
           {dup.isDuplicate && reviewer && dup.matchId && (
-            <Link component={RouterLink} to={`/admin/incidents/${dup.matchId}`} variant="body2">
+            <Link component={RouterLink} to={`/admin/incidents/${dup.matchId}`} state={linkState} variant="body2">
               Open the original #{shortId(dup.matchId)}
             </Link>
           )}
@@ -140,6 +155,7 @@ function AiAnalysis({ ai, reviewerCategory, reviewer, slow }) {
               <Typography variant="body2" sx={{ fontWeight: 600 }}>Score</Typography>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>{Number(ai.priority.score).toFixed(2)}</Typography>
             </Stack>
+            <BasedOn category={ai.priority.basedOnCategory} reviewerCategory={reviewerCategory} reviewer={reviewer} />
           </AccordionDetails>
         </Accordion>
       )}
@@ -147,7 +163,7 @@ function AiAnalysis({ ai, reviewerCategory, reviewer, slow }) {
   );
 }
 
-function Recommendation({ rec, reviewer }) {
+function Recommendation({ rec, reviewerCategory, reviewer }) {
   if (!rec?.department) return null;
   return (
     <Card>
@@ -181,6 +197,7 @@ function Recommendation({ rec, reviewer }) {
             Knowledge entry {rec.entryKey} · match {Number(rec.matchScore).toFixed(2)} · {rec.retrieval}
           </Typography>
         )}
+        <BasedOn category={rec.basedOnCategory} reviewerCategory={reviewerCategory} reviewer={reviewer} />
       </CardContent>
     </Card>
   );
@@ -220,7 +237,9 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
   const { state } = useLocation();
   const { user } = useAuth();
   const reviewer = isReviewer(user);
-  const backTo = backToProp || (reviewer ? '/admin' : '/my-reports');
+  // Opened from the queue: go back to the same filtered list (M5 check 7)
+  const queueSearch = reviewer ? state?.queueSearch : '';
+  const backTo = queueSearch ? `/admin?${queueSearch}` : backToProp || (reviewer ? '/admin' : '/my-reports');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0); // bump to load again (and restart polling)
@@ -376,10 +395,16 @@ export default function IncidentDetail({ backTo: backToProp, reviewerPanel = nul
             <Card>
               <CardContent>
                 <Typography variant="h3" component="h2" gutterBottom>AI analysis</Typography>
-                <AiAnalysis ai={incident.ai} reviewerCategory={incident.reviewerCategory} reviewer={reviewer} slow={slow} />
+                <AiAnalysis
+                  ai={incident.ai}
+                  reviewerCategory={incident.reviewerCategory}
+                  reviewer={reviewer}
+                  slow={slow}
+                  linkState={queueSearch ? { queueSearch } : undefined}
+                />
               </CardContent>
             </Card>
-            <Recommendation rec={incident.ai?.recommendation} reviewer={reviewer} />
+            <Recommendation rec={incident.ai?.recommendation} reviewerCategory={incident.reviewerCategory} reviewer={reviewer} />
           </Stack>
         </Grid>
       </Grid>

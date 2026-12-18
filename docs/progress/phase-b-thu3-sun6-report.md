@@ -319,7 +319,15 @@ cd ..
 - **Optional:** `npm run seed -- --count 80 --analyze` with `AI_SERVICE_URL` in `server/.env` set to the Space runs the real pipeline over every incident (about 2–3 min once the Space is awake). Real embeddings make duplicates possible, but the categories then come from the placeholder images. Use it only together with `--photos`.
 - Change the demo password before Review 6 if the site stays public (set `SEED_PASSWORD` and re-run). Never reuse a real password.
 
-### ☐ M5 · End-to-end check on the live URL, about 30 min
+### ☑ M5 · End-to-end check on the live URL, about 30 min
+
+> **Done 18 Dec 2026.** All 12 checks pass on the live URL, and so does the Postman run against the Render API. Fixes made along the way:
+> - Check 3: the PDF's duplicate row was relabelled "Duplicate check" (issues log #13, PR #8).
+> - Check 7: the incident page's Back button now keeps the queue filters (#14).
+> - Check 10: a "Based on … category" caption now shows under the priority factors and the recommendation (#15).
+> - Check 11: the hotspot map now centres on the median point (#16).
+>
+> Fixes #14–#16 are client-only, on branch `fix/m5-checks-7-12`. Render redeploys the client after the merge; the AI service and the API are unchanged.
 
 Open `/api/health/ai` first and wait for `ok`. Do 1–6 on your **phone**.
 
@@ -327,14 +335,14 @@ Open `/api/health/ai` first and wait for `ok`. Do 1–6 on your **phone**.
 |---|---|---|
 | 1 | Register a new citizen, then report an issue with a real photo, a phone number in the description, and the "School" box ticked | "Report received"; the page shows "AI is analysing…" |
 | 2 | Wait ≤ 30 s on the incident page | Category, confidence, priority badge + "Why High?" factors, recommendation **with a source link**; the phone number shows as `[PHONE]` |
-| 3 | Report the **same photo** again from the same spot | Duplicate: "Likely duplicate" (nearest about 0 m) | This is failing to be fixed
+| 3 | Report the **same photo** again from the same spot | Duplicate: "Likely duplicate" (nearest about 0 m) |
 | 4 | Tap **PDF** | PDF downloads with photo, factors, recommendation and history |
 | 5 | My Reports | Both reports, newest first, with category and status |
 | 6 | Log in as `reviewer1@ecoresolve.demo` | Lands on the queue; the phone layout shows cards |
 | 7 | Laptop: queue filters (Needs review, Priority High, Category) | List and count change; Back keeps the filters |
 | 8 | Open your duplicate report → Change status → **Duplicate** without a note | Button disabled; with a note → status changes, history shows the note, "Open the original" link works |
 | 9 | On a Resolved incident, try a move outside the flow with Postman (*Reviewer → Status – move not allowed*) | 409 `INVALID_TRANSITION` |
-| 10 | Correct a category, then **Re-run AI** | "Corrected by reviewer"; after the re-run, priority/recommendation are "based on" the new category |
+| 10 | Correct a category, then **Re-run AI** | "Corrected by reviewer"; after the re-run, the captions under "Why …?" and Recommended action read "Based on the reviewer's category: …" (before the re-run, reviewers see them in amber) |
 | 11 | Analytics | 4 cards filled, trend lines, hotspot dots around the dump yards and T. Nagar; click a dot → incident |
 | 12 | Log in as `admin@ecoresolve.demo` → Users: promote your test citizen to reviewer, then back | Saved; the user sees the new pages after signing in again |
 

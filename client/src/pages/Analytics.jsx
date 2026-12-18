@@ -118,10 +118,18 @@ function TrendChart({ trend, asTable }) {
   );
 }
 
+function median(values) {
+  const s = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
 function HotspotMap({ points }) {
   const navigate = useNavigate();
+  // Median, not mean: a few reports far from the main cluster (for example test
+  // reports from another city) would drag a mean off-centre (M5 check 11)
   const center = points.length
-    ? { lat: points.reduce((s, p) => s + p.lat, 0) / points.length, lng: points.reduce((s, p) => s + p.lng, 0) / points.length }
+    ? { lat: median(points.map((p) => p.lat)), lng: median(points.map((p) => p.lng)) }
     : DEFAULT_MAP_CENTER;
   return (
     <>
