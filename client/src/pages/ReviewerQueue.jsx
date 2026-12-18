@@ -84,6 +84,8 @@ export default function ReviewerQueue() {
 
   const query = Object.fromEntries(FILTERS.map((k) => [k, params.get(k) || '']));
   const queryKey = params.toString();
+  // Passed to the incident page so its Back button returns to this filtered list
+  const linkState = { queueSearch: queryKey };
 
   useEffect(() => {
     let cancelled = false;
@@ -171,7 +173,7 @@ export default function ReviewerQueue() {
                   key={inc._id}
                   hover
                   sx={{ cursor: 'pointer' }}
-                  onClick={() => navigate(`/admin/incidents/${inc._id}`)}
+                  onClick={() => navigate(`/admin/incidents/${inc._id}`, { state: linkState })}
                 >
                   <TableCell>
                     <Box
@@ -183,7 +185,7 @@ export default function ReviewerQueue() {
                     />
                   </TableCell>
                   <TableCell>
-                    <RouterLink to={`/admin/incidents/${inc._id}`} style={{ color: 'inherit', textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>
+                    <RouterLink to={`/admin/incidents/${inc._id}`} state={linkState} style={{ color: 'inherit', textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>
                       <CategoryCell inc={inc} />
                     </RouterLink>
                     <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', maxWidth: 320 }}>
@@ -204,7 +206,7 @@ export default function ReviewerQueue() {
         <Stack spacing={1.5}>
           {incidents.map((inc) => (
             <Card key={inc._id}>
-              <CardActionArea component={RouterLink} to={`/admin/incidents/${inc._id}`} sx={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'stretch' }}>
+              <CardActionArea component={RouterLink} to={`/admin/incidents/${inc._id}`} state={linkState} sx={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'stretch' }}>
                 <Box
                   component="img"
                   src={inc.image?.url}
